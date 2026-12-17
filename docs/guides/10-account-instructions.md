@@ -4,7 +4,8 @@
 
 Apply the global BuffyMind Account Instructions through the verified GET/PUT mechanism, without losing other instructions.
 
-The PUT operation is an experimental integration. Freebuff does not document it as a supported public API.
+> [!WARNING]
+> **The Account Instructions `PUT` endpoint is experimental.** Freebuff does not document it as an officially supported public API, and it may change without notice. A successful `PUT` replaces the account’s full instruction text. Back it up privately and verify the account ID before sending a request. [Validation report](../discovery/freebuff-memory-poc/ACCOUNT_INSTRUCTIONS_VALIDATION.md)
 
 ## Prerequisites
 

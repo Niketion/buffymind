@@ -18,9 +18,9 @@ First read:
 
 Then perform these steps, asking the user only for missing information:
 
-1. Check prerequisites: Node.js 22.19+ (24 LTS recommended), npm, Git, Wrangler. Do not install system software without user consent.
+1. Check prerequisites: Node.js 22.19+ (24 LTS recommended), npm and Git. Run `npm ci` from `server/` to install project dependencies, including the pinned version of Wrangler. Do not install system software without user consent.
 2. Check whether the user is already authenticated with Wrangler (`npx wrangler whoami`). If not, guide the user through `npx wrangler login` or ask for a secure API token in the session environment (`CLOUDFLARE_API_TOKEN`). Never write the token to repository files.
-3. From `server/`, run `npm ci` and `npm run typecheck`.
+3. From `server/`, run `npm run typecheck`.
 4. Confirm the target Cloudflare account and choose unused Worker and D1 names. Create the new database with `npx wrangler d1 create <database-name>`. Copy `wrangler.jsonc.example` to `wrangler.jsonc` and set the Worker name, D1 database name and new `database_id`. Keep this local file out of Git.
 5. Apply migrations to the new database with `npx wrangler d1 migrations apply <database-name> --remote`.
 6. Deploy with `npm run deploy` and record the `workers.dev` URL.

@@ -23,18 +23,20 @@ Check that the computer has the tools needed to install, deploy or use BuffyMind
 node -v
 npm -v
 git --version
-npx wrangler --version
 ```
 
-Notes:
+To deploy BuffyMind, install Wrangler locally if it’s missing. From the root of your BuffyMind checkout, run the following commands. `npm ci` installs the project’s locked Wrangler version.
 
-- `npx wrangler --version` may download Wrangler on first use. Accept the prompt.
-- Alternatively, run `npx wrangler --version` from `server/` after `npm ci`.
+```bash
+cd server
+npm ci
+npx wrangler --version
+```
 
 ## Expected result
 
 - `node -v` shows `v22.19.0` or later.
-- `npm -v`, `git --version` and `npx wrangler --version` show version numbers.
+- `npm -v` and `git --version` show version numbers. If you’re deploying, `npx wrangler --version` shows the installed Wrangler version.
 - Freebuff is open and the account is signed in.
 
 ## Common errors

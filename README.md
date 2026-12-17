@@ -1,5 +1,5 @@
 <div align="center">
-  <p><strong>English</strong> · <a href="README.it.md">Italiano</a></p>
+  <p><strong>🇬🇧 English</strong> · <a href="README.it.md">🇮🇹 Italiano</a></p>
   <img src="assets/mascot.webp" alt="BuffyMind mascot" width="192" />
   <h1>BuffyMind</h1>
   <p><strong>New chat. Same memory.</strong></p>
@@ -110,6 +110,8 @@ Automatic recall and storage depend on the model’s behavior and the Freebuff a
 
 Use this path when you need your own Worker and D1 database. You’ll need Git, Node.js 22.19+ (24 LTS recommended), npm, a Cloudflare account and a Freebuff account. See the [prerequisites](docs/guides/01-prerequisites.md).
 
+Wrangler is required for deployment. If it’s missing, install it by running `npm ci` in `server/` as shown below. This installs the version pinned by BuffyMind alongside the other project dependencies. [Cloudflare’s Wrangler installation guide](https://developers.cloudflare.com/workers/wrangler/install-and-update/)
+
 ```bash
 git clone https://github.com/Niketion/buffymind.git
 cd buffymind/server
@@ -201,11 +203,12 @@ BuffyMind uses Workers and D1 on your Cloudflare account. It requires no Durable
 
 BuffyMind is an independent open-source project and is not an official Freebuff product.
 
+> [!WARNING]
+> **The Account Instructions `PUT` endpoint is experimental.** BuffyMind verified the endpoint at the time of testing. Freebuff does not document it as an officially supported public API, and it may change without notice. Back up your current Account Instructions and confirm you’re editing the intended Freebuff account before sending a `PUT`. [Validation report](docs/discovery/freebuff-memory-poc/ACCOUNT_INSTRUCTIONS_VALIDATION.md)
+
 1. Register and enable the remote [Custom MCP](docs/guides/08-freebuff-custom-mcp.md) named `personal-memory`, using your Worker’s `/mcp` URL and Bearer token. Start with the [placeholder configuration](freebuff/mcp.example.json) if needed.
 2. Enable the [personal-memory skill](docs/guides/09-personal-memory-skill.md) using the [bundled skill](freebuff/skills/personal-memory/SKILL.md).
 3. Apply the [Account Instructions](docs/guides/10-account-instructions.md) using the [bundled policy](freebuff/account-instructions.md). Update the Worker host and preserve existing account instructions. The bundled skill and policy are in Italian.
-
-The Account Instructions `PUT` endpoint is an experimental integration documented as technically verified in the project’s [historical report](docs/discovery/freebuff-memory-poc/ACCOUNT_INSTRUCTIONS_VALIDATION.md). Freebuff does not document it as an officially supported public API.
 
 ## Documentation
 
@@ -226,7 +229,11 @@ The [historical reports](docs/discovery/INDEX.md) describe the earlier local pro
 
 ## Roadmap
 
-The [historical architecture notes](docs/discovery/freebuff-memory-poc/FUTURE_ARCHITECTURE.md) outline ideas for future discussion, including hybrid search, scheduled backups and a memory management dashboard.
+The [historical architecture notes](docs/discovery/freebuff-memory-poc/FUTURE_ARCHITECTURE.md) outline three ideas for future discussion.
+
+- **Hybrid search** combining keyword and vector search to recall facts expressed in different words.
+- **Scheduled backups** for regular snapshots and verified restores.
+- **Memory management dashboard** for browsing, editing, deleting and exporting saved facts.
 
 ## Contributing & License
 

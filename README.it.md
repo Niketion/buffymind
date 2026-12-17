@@ -1,5 +1,5 @@
 <div align="center">
-  <p><a href="README.md">English</a> · <strong>Italiano</strong></p>
+  <p><a href="README.md">🇬🇧 English</a> · <strong>🇮🇹 Italiano</strong></p>
   <img src="assets/mascot.webp" alt="Mascotte di BuffyMind" width="192" />
   <h1>BuffyMind</h1>
   <p><strong>New chat. Same memory.</strong></p>
@@ -110,6 +110,8 @@ Il recupero e il salvataggio automatici dipendono dal comportamento del modello 
 
 Segui questo percorso per creare un Worker e un database D1. Ti servono Git, Node.js 22.19+ (24 LTS consigliato), npm, un account Cloudflare e un account Freebuff. Consulta i [prerequisiti](docs/guides/01-prerequisites.md).
 
+Per il deploy serve Wrangler. Se non l’hai già installato, esegui `npm ci` in `server/` come indicato sotto. Il comando installa la versione fissata da BuffyMind insieme alle altre dipendenze del progetto. [Guida Cloudflare all’installazione di Wrangler](https://developers.cloudflare.com/workers/wrangler/install-and-update/)
+
 ```bash
 git clone https://github.com/Niketion/buffymind.git
 cd buffymind/server
@@ -201,11 +203,12 @@ BuffyMind usa Workers e D1 nel tuo account Cloudflare, senza Durable Objects, KV
 
 BuffyMind è un progetto open source indipendente e non è un prodotto ufficiale Freebuff.
 
+> [!WARNING]
+> **L’endpoint `PUT` delle Account Instructions è sperimentale.** BuffyMind ne ha verificato il funzionamento al momento del test. Freebuff non lo documenta come API pubblica ufficialmente supportata e l’endpoint può cambiare senza preavviso. Prima di inviare un `PUT`, salva una copia delle istruzioni attuali e verifica di essere nell’account Freebuff corretto. [Report di verifica](docs/discovery/freebuff-memory-poc/ACCOUNT_INSTRUCTIONS_VALIDATION.md)
+
 1. Registra e attiva il [Custom MCP](docs/guides/08-freebuff-custom-mcp.md) remoto con il nome `personal-memory`, l’URL `/mcp` del tuo Worker e il token Bearer. Se serve, parti dalla [configurazione di esempio](freebuff/mcp.example.json).
 2. Abilita la [skill personal-memory](docs/guides/09-personal-memory-skill.md) usando il [file nel repository](freebuff/skills/personal-memory/SKILL.md).
 3. Applica le [Account Instructions](docs/guides/10-account-instructions.md) usando la [policy inclusa](freebuff/account-instructions.md). Aggiorna l’host del Worker e conserva le istruzioni già presenti nell’account. La skill e la policy incluse sono in italiano.
-
-L’endpoint `PUT` delle Account Instructions è un’integrazione sperimentale verificata tecnicamente nel [report storico](docs/discovery/freebuff-memory-poc/ACCOUNT_INSTRUCTIONS_VALIDATION.md). Freebuff non lo documenta come API pubblica ufficialmente supportata.
 
 ## Documentazione
 
@@ -226,7 +229,11 @@ I [report storici](docs/discovery/INDEX.md) descrivono il primo prototipo locale
 
 ## Roadmap
 
-Le [note storiche sull’architettura](docs/discovery/freebuff-memory-poc/FUTURE_ARCHITECTURE.md) raccolgono alcune idee da discutere, tra cui ricerca ibrida, backup programmati e una dashboard per gestire la memoria.
+The [historical architecture notes](docs/discovery/freebuff-memory-poc/FUTURE_ARCHITECTURE.md) outline three ideas for future discussion.
+
+- **Hybrid search** combining keyword and vector search to recall facts expressed in different words.
+- **Scheduled backups** for regular snapshots and verified restores.
+- **Memory management dashboard** for browsing, editing, deleting and exporting saved facts.
 
 ## Contributi e licenza
 
