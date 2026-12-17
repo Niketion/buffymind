@@ -39,24 +39,60 @@ Prova il [grafo di esempio in JSONL](examples/memory.example.jsonl) o consulta l
 
 ## Funzionalità principali
 
-| Tra una conversazione e l’altra | A cosa serve |
-| --- | --- |
-| **Memoria persistente tra chat** | I fatti utili restano disponibili a conversazione conclusa. |
-| **Recupero e salvataggio automatici** | La skill e le Account Instructions di Freebuff guidano il modello a cercare fatti pertinenti e salvarne di nuovi. |
-| **Accesso da più dispositivi** | Collega ogni dispositivo alla stessa istanza remota. |
-
-| Come si organizza la memoria | A cosa serve |
-| --- | --- |
-| **Grafo di conoscenza** | Organizza i fatti in entità, osservazioni e relazioni. |
-| **Tre ambiti di memoria** | Tieni distinti preferenze personali, contesto professionale e decisioni di progetto. |
-| **Deduplicazione** | Scarta osservazioni e relazioni duplicate nello stesso ambito. |
-| **Importazione ed esportazione JSONL** | Trasferisci la memoria o creane una copia per singolo ambito. |
-
-| Hosting e accesso | A cosa serve |
-| --- | --- |
-| **Infrastruttura in self-hosting** | Distribuisci server MCP e database nel tuo account Cloudflare. |
-| **Autenticazione con token Bearer** | Proteggi l’endpoint MCP con un segreto del Worker. |
-| **Compatibilità con Cloudflare Free Tier** | Usa Workers e D1 entro le quote e le condizioni del piano gratuito. |
+<table>
+  <tbody>
+    <tr>
+      <td width="50%" valign="top">
+        <strong>Memoria persistente tra chat</strong>
+        <p>I fatti utili restano disponibili a conversazione conclusa.</p>
+      </td>
+      <td width="50%" valign="top">
+        <strong>Recupero e salvataggio automatici</strong>
+        <p>La skill e le Account Instructions di Freebuff guidano il modello a cercare fatti pertinenti e salvarne di nuovi.</p>
+      </td>
+    </tr>
+    <tr>
+      <td width="50%" valign="top">
+        <strong>Accesso da più dispositivi</strong>
+        <p>Collega ogni dispositivo alla stessa istanza remota.</p>
+      </td>
+      <td width="50%" valign="top">
+        <strong>Infrastruttura in self-hosting</strong>
+        <p>Distribuisci server MCP e database nel tuo account Cloudflare.</p>
+      </td>
+    </tr>
+    <tr>
+      <td width="50%" valign="top">
+        <strong>Grafo di conoscenza</strong>
+        <p>Organizza i fatti in entità, osservazioni e relazioni.</p>
+      </td>
+      <td width="50%" valign="top">
+        <strong>Tre ambiti di memoria</strong>
+        <p>Tieni distinti preferenze personali, contesto professionale e decisioni di progetto.</p>
+      </td>
+    </tr>
+    <tr>
+      <td width="50%" valign="top">
+        <strong>Deduplicazione</strong>
+        <p>Scarta osservazioni e relazioni duplicate nello stesso ambito.</p>
+      </td>
+      <td width="50%" valign="top">
+        <strong>Importazione ed esportazione JSONL</strong>
+        <p>Trasferisci la memoria o creane una copia per singolo ambito.</p>
+      </td>
+    </tr>
+    <tr>
+      <td width="50%" valign="top">
+        <strong>Autenticazione con token Bearer</strong>
+        <p>Proteggi l’endpoint MCP con un segreto del Worker.</p>
+      </td>
+      <td width="50%" valign="top">
+        <strong>Compatibilità con Cloudflare Free Tier</strong>
+        <p>Usa Workers e D1 entro le quote e le condizioni del piano gratuito.</p>
+      </td>
+    </tr>
+  </tbody>
+</table>
 
 ## Architettura
 

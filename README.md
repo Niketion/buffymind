@@ -39,24 +39,60 @@ Try a [sample JSONL knowledge graph](examples/memory.example.jsonl) or see the [
 
 ## Key Features
 
-| Across conversations | What it gives you |
-| --- | --- |
-| **Persistent memory across chats** | Keep durable facts available after a conversation ends. |
-| **Automatic retrieval and storage** | The Freebuff skill and Account Instructions guide the model to look up relevant facts and save new ones. |
-| **Cross-device access** | Point each device to the same remote instance. |
-
-| How memory is organized | What it gives you |
-| --- | --- |
-| **Knowledge Graph** | Organize facts as entities, observations and relations. |
-| **Three memory scopes** | Keep personal preferences, professional context and project decisions distinct. |
-| **Deduplication** | Skip duplicate observations and relations within a scope. |
-| **JSONL import and export** | Move or back up memory one scope at a time. |
-
-| Hosting and access | What it gives you |
-| --- | --- |
-| **Self-hosted infrastructure** | Deploy the MCP server and database in your own Cloudflare account. |
-| **Bearer token authentication** | Require a Worker secret to access the MCP endpoint. |
-| **Cloudflare Free Tier compatibility** | Run on Workers and D1 within the Free plan quotas and terms. |
+<table>
+  <tbody>
+    <tr>
+      <td width="50%" valign="top">
+        <strong>Persistent memory across chats</strong>
+        <p>Keep durable facts available after a conversation ends.</p>
+      </td>
+      <td width="50%" valign="top">
+        <strong>Automatic retrieval and storage</strong>
+        <p>The Freebuff skill and Account Instructions guide the model to look up relevant facts and save new ones.</p>
+      </td>
+    </tr>
+    <tr>
+      <td width="50%" valign="top">
+        <strong>Cross-device access</strong>
+        <p>Point each device to the same remote instance.</p>
+      </td>
+      <td width="50%" valign="top">
+        <strong>Self-hosted infrastructure</strong>
+        <p>Deploy the MCP server and database in your own Cloudflare account.</p>
+      </td>
+    </tr>
+    <tr>
+      <td width="50%" valign="top">
+        <strong>Knowledge Graph</strong>
+        <p>Organize facts as entities, observations and relations.</p>
+      </td>
+      <td width="50%" valign="top">
+        <strong>Three memory scopes</strong>
+        <p>Keep personal preferences, professional context and project decisions distinct.</p>
+      </td>
+    </tr>
+    <tr>
+      <td width="50%" valign="top">
+        <strong>Deduplication</strong>
+        <p>Skip duplicate observations and relations within a scope.</p>
+      </td>
+      <td width="50%" valign="top">
+        <strong>JSONL import and export</strong>
+        <p>Move or back up memory one scope at a time.</p>
+      </td>
+    </tr>
+    <tr>
+      <td width="50%" valign="top">
+        <strong>Bearer token authentication</strong>
+        <p>Require a Worker secret to access the MCP endpoint.</p>
+      </td>
+      <td width="50%" valign="top">
+        <strong>Cloudflare Free Tier compatibility</strong>
+        <p>Run on Workers and D1 within the Free plan quotas and terms.</p>
+      </td>
+    </tr>
+  </tbody>
+</table>
 
 ## Architecture
 
