@@ -1,0 +1,48 @@
+# 01 — Prerequisites
+
+## Goal
+
+Check that the computer has the tools needed to install, deploy or use BuffyMind.
+
+## Prerequisites
+
+- Internet connection.
+- Permission to install software and run terminal commands.
+
+## Steps
+
+1. Install **Node.js 20+** (24 recommended) and npm from <https://nodejs.org/>.
+2. Install **Git** from <https://git-scm.com/>.
+3. Install **Freebuff Desktop** (or use the Freebuff CLI) and sign in with the account that will use memory.
+4. Check the tool versions in the terminal.
+5. (Only to create a new instance) Create a free Cloudflare account with guide 02.
+
+## Commands
+
+```bash
+node -v
+npm -v
+git --version
+npx wrangler --version
+```
+
+Notes:
+
+- `npx wrangler --version` may download Wrangler on first use. Accept the prompt.
+- Alternatively, run `npx wrangler --version` from `server/` after `npm ci`.
+
+## Expected result
+
+- `node -v` shows `v20.x` or later.
+- `npm -v`, `git --version` and `npx wrangler --version` show version numbers.
+- Freebuff is open and the account is signed in.
+
+## Common errors
+
+- `node: command not found`: Node is not in PATH. Reopen the terminal after installation.
+- Wrangler requires Node 20+: update Node.
+- Freebuff cannot connect: check network, firewall or VPN.
+
+## Rollback
+
+No permanent change; no rollback needed.

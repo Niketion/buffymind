@@ -1,0 +1,13 @@
+{
+  "workerBaseUrl": "https://buffymind.<your-subdomain>.workers.dev",
+  "mcpEndpoint": "https://buffymind.<your-subdomain>.workers.dev/mcp",
+  "mcpServerName": "personal-memory",
+  "defaultScope": "personal",
+  "scopes": ["personal", "professional", "project"],
+  "tokenEnvVar": "BUFFYMIND_MCP_TOKEN",
+  "freebuff": {
+    "skill": "personal-memory",
+    "skillFile": "freebuff/skills/personal-memory/SKILL.md",
+    "accountInstructionsFile": "freebuff/account-instructions.md"
+  }
+}

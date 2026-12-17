@@ -1,0 +1,59 @@
+# Dependencies and build output
+node_modules/
+dist/
+build/
+.wrangler/
+*.tsbuildinfo
+
+# Environment and secrets
+.env
+.env.*
+.dev.vars
+*.dev.vars
+*.token
+*.secret
+*.key
+*.pem
+*.p12
+credentials.json
+secrets.json
+
+# Local Freebuff state
+.freebuff/
+.agents/
+.config/
+
+# Real memory files and backups
+*.jsonl
+!examples/memory.example.jsonl
+memory.json
+memory.jsonl
+backups/
+*.bak
+*.backup
+
+# Private snapshots, evidence and archives
+.private-archive/
+private/
+docs/**/evidence/
+docs/**/backups/
+docs.zip
+*.snapshot.json
+
+# Screenshots and media that may contain personal data
+*.png
+*.jpg
+*.jpeg
+*.webp
+*.pdf
+
+# Logs and caches
+logs/
+*.log
+.cache/
+.DS_Store
+Thumbs.db
+
+# Local Wrangler config with real identifiers
+wrangler.jsonc
+server/wrangler.jsonc
