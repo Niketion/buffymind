@@ -31,10 +31,19 @@ Distribuisci il server di memoria nel tuo account Cloudflare. Freebuff può cons
 
 *Conversazione illustrativa con entrambi i dispositivi collegati alla stessa istanza BuffyMind.*
 
-| | Conversazione | Attività della memoria |
-| --- | --- | --- |
-| 💻 **Chat 1 · Portatile** | **Tu:** «Per i nuovi servizi backend preferisco PostgreSQL.» | Freebuff cerca una preferenza già registrata e salva automaticamente il nuovo fatto in `personal`. |
-| 🖥️ **Chat 2 · Desktop** | **Tu:** «Quale database mi consigli per questa nuova API?»<br>**Freebuff:** «Partirei da PostgreSQL, visto che lo preferisci per i servizi backend.» | Freebuff recupera la preferenza salvata prima di rispondere. |
+### Chat 1 · Portatile
+
+> **Tu** — Per i nuovi servizi backend preferisco PostgreSQL.
+
+**Salvata automaticamente** in `personal` dopo che Freebuff ha verificato se la preferenza era già registrata.
+
+### Chat 2 · Desktop
+
+> **Tu** — Quale database mi consigli per questa nuova API?
+>
+> **Freebuff** — Partirei da PostgreSQL, visto che lo preferisci per i servizi backend.
+
+**Recuperata** dalla stessa istanza BuffyMind prima che Freebuff risponda.
 
 ### Esempi
 
@@ -42,18 +51,24 @@ Prova il [grafo di esempio in JSONL](examples/memory.example.jsonl) o consulta l
 
 ## Funzionalità principali
 
-| Funzionalità | A cosa serve |
+| Tra una conversazione e l’altra | A cosa serve |
 | --- | --- |
-| 🧠 **Memoria persistente tra chat** | I fatti utili restano disponibili a conversazione conclusa. |
-| 🔄 **Recupero e salvataggio automatici** | La skill e le Account Instructions di Freebuff guidano il modello a cercare fatti pertinenti e salvarne di nuovi. |
-| 💻 **Accesso da più dispositivi** | Collega ogni dispositivo alla stessa istanza remota. |
-| ☁️ **Infrastruttura in self-hosting** | Distribuisci server MCP e database nel tuo account Cloudflare. |
-| 🕸️ **Grafo di conoscenza** | Organizza i fatti in entità, osservazioni e relazioni. |
-| 🗂️ **Tre ambiti di memoria** | Tieni distinti preferenze personali, contesto professionale e decisioni di progetto. |
-| 🧩 **Deduplicazione** | Scarta osservazioni e relazioni duplicate nello stesso ambito. |
-| 📦 **Importazione ed esportazione JSONL** | Trasferisci la memoria o creane una copia per singolo ambito. |
-| 🔑 **Autenticazione con token Bearer** | Proteggi l’endpoint MCP con un segreto del Worker. |
-| 🌱 **Compatibilità con Cloudflare Free Tier** | Usa Workers e D1 entro le quote e le condizioni del piano gratuito. |
+| **Memoria persistente tra chat** | I fatti utili restano disponibili a conversazione conclusa. |
+| **Recupero e salvataggio automatici** | La skill e le Account Instructions di Freebuff guidano il modello a cercare fatti pertinenti e salvarne di nuovi. |
+| **Accesso da più dispositivi** | Collega ogni dispositivo alla stessa istanza remota. |
+
+| Come si organizza la memoria | A cosa serve |
+| --- | --- |
+| **Grafo di conoscenza** | Organizza i fatti in entità, osservazioni e relazioni. |
+| **Tre ambiti di memoria** | Tieni distinti preferenze personali, contesto professionale e decisioni di progetto. |
+| **Deduplicazione** | Scarta osservazioni e relazioni duplicate nello stesso ambito. |
+| **Importazione ed esportazione JSONL** | Trasferisci la memoria o creane una copia per singolo ambito. |
+
+| Hosting e accesso | A cosa serve |
+| --- | --- |
+| **Infrastruttura in self-hosting** | Distribuisci server MCP e database nel tuo account Cloudflare. |
+| **Autenticazione con token Bearer** | Proteggi l’endpoint MCP con un segreto del Worker. |
+| **Compatibilità con Cloudflare Free Tier** | Usa Workers e D1 entro le quote e le condizioni del piano gratuito. |
 
 ## Architettura
 

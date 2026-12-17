@@ -31,10 +31,19 @@ You deploy the memory server in your own Cloudflare account. Freebuff can retrie
 
 *Illustrative conversation with both devices connected to the same BuffyMind instance.*
 
-| | Conversation | Memory activity |
-| --- | --- | --- |
-| 💻 **Chat 1 · Laptop** | **You:** “I prefer PostgreSQL for new backend services.” | Freebuff looks for an existing preference and saves the new fact automatically in `personal`. |
-| 🖥️ **Chat 2 · Desktop** | **You:** “Which database should I use for this new API?”<br>**Freebuff:** “I’d start with PostgreSQL, since that’s your usual choice for backend services.” | Freebuff retrieves the saved preference before answering. |
+### Chat 1 · Laptop
+
+> **You** — I prefer PostgreSQL for new backend services.
+
+**Saved automatically** in `personal` after Freebuff checks for an existing preference.
+
+### Chat 2 · Desktop
+
+> **You** — Which database should I use for this new API?
+>
+> **Freebuff** — I’d start with PostgreSQL, since that’s your usual choice for backend services.
+
+**Recalled** from the same BuffyMind instance before Freebuff replies.
 
 ### Examples
 
@@ -42,18 +51,24 @@ Try a [sample JSONL knowledge graph](examples/memory.example.jsonl) or see the [
 
 ## Key Features
 
-| Feature | What it gives you |
+| Across conversations | What it gives you |
 | --- | --- |
-| 🧠 **Persistent memory across chats** | Keep durable facts available after a conversation ends. |
-| 🔄 **Automatic retrieval and storage** | The Freebuff skill and Account Instructions guide the model to look up relevant facts and save new ones. |
-| 💻 **Cross-device access** | Point each device to the same remote instance. |
-| ☁️ **Self-hosted infrastructure** | Deploy the MCP server and database in your own Cloudflare account. |
-| 🕸️ **Knowledge Graph** | Organize facts as entities, observations and relations. |
-| 🗂️ **Three memory scopes** | Keep personal preferences, professional context and project decisions distinct. |
-| 🧩 **Deduplication** | Skip duplicate observations and relations within a scope. |
-| 📦 **JSONL import and export** | Move or back up memory one scope at a time. |
-| 🔑 **Bearer token authentication** | Require a Worker secret to access the MCP endpoint. |
-| 🌱 **Cloudflare Free Tier compatibility** | Run on Workers and D1 within the Free plan quotas and terms. |
+| **Persistent memory across chats** | Keep durable facts available after a conversation ends. |
+| **Automatic retrieval and storage** | The Freebuff skill and Account Instructions guide the model to look up relevant facts and save new ones. |
+| **Cross-device access** | Point each device to the same remote instance. |
+
+| How memory is organized | What it gives you |
+| --- | --- |
+| **Knowledge Graph** | Organize facts as entities, observations and relations. |
+| **Three memory scopes** | Keep personal preferences, professional context and project decisions distinct. |
+| **Deduplication** | Skip duplicate observations and relations within a scope. |
+| **JSONL import and export** | Move or back up memory one scope at a time. |
+
+| Hosting and access | What it gives you |
+| --- | --- |
+| **Self-hosted infrastructure** | Deploy the MCP server and database in your own Cloudflare account. |
+| **Bearer token authentication** | Require a Worker secret to access the MCP endpoint. |
+| **Cloudflare Free Tier compatibility** | Run on Workers and D1 within the Free plan quotas and terms. |
 
 ## Architecture
 
