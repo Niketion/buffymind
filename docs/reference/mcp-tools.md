@@ -27,7 +27,7 @@ Output: `{ "entities": [Entity], "relations": [Relation] }`.
 Opens known entities by exact name with their observations and relations between them.
 
 ```json
-{ "names": ["Profilo utente", "PostgreSQL"], "scope": "personal" }
+{ "names": ["User profile", "PostgreSQL"], "scope": "personal" }
 ```
 
 Output: `{ "entities": [Entity], "relations": [Relation] }`.
@@ -56,9 +56,9 @@ Creates entities with initial observations. Entity names already present in the 
   "scope": "personal",
   "entities": [
     {
-      "name": "Profilo utente",
-      "entityType": "persona",
-      "observations": ["Sviluppatore backend.", "Preferisce risposte brevi."]
+      "name": "User profile",
+      "entityType": "person",
+      "observations": ["Backend developer.", "Prefers short answers."]
     }
   ]
 }
@@ -67,7 +67,7 @@ Creates entities with initial observations. Entity names already present in the 
 Output:
 
 ```json
-{ "scope": "personal", "created": [{ "name": "Profilo utente", "entityType": "persona", "observations": ["..."], "scope": "personal" }] }
+{ "scope": "personal", "created": [{ "name": "User profile", "entityType": "person", "observations": ["..."], "scope": "personal" }] }
 ```
 
 ### `add_observations`
@@ -78,7 +78,7 @@ Adds observations to existing entities. Missing entities and duplicate observati
 {
   "scope": "personal",
   "observations": [
-    { "entityName": "Profilo utente", "contents": ["Preferisce PostgreSQL (17 dicembre 2026)."] }
+    { "entityName": "User profile", "contents": ["Prefers PostgreSQL (17 December 2026)."] }
   ]
 }
 ```
@@ -86,7 +86,7 @@ Adds observations to existing entities. Missing entities and duplicate observati
 Output:
 
 ```json
-{ "scope": "personal", "results": [{ "entityName": "Profilo utente", "addedObservations": ["Preferisce PostgreSQL (17 dicembre 2026)."] }] }
+{ "scope": "personal", "results": [{ "entityName": "User profile", "addedObservations": ["Prefers PostgreSQL (17 December 2026)."] }] }
 ```
 
 ### `create_relations`
@@ -96,14 +96,14 @@ Creates relations between existing entities in the same scope. Duplicates and mi
 ```json
 {
   "scope": "project",
-  "relations": [{ "from": "BuffyMind", "to": "Cloudflare D1", "relationType": "usa" }]
+  "relations": [{ "from": "BuffyMind", "to": "Cloudflare D1", "relationType": "uses" }]
 }
 ```
 
 Output:
 
 ```json
-{ "scope": "project", "created": [{ "from": "BuffyMind", "to": "Cloudflare D1", "relationType": "usa", "scope": "project" }] }
+{ "scope": "project", "created": [{ "from": "BuffyMind", "to": "Cloudflare D1", "relationType": "uses", "scope": "project" }] }
 ```
 
 ## Delete tools
@@ -113,7 +113,7 @@ Output:
 ```json
 {
   "scope": "personal",
-  "deletions": [{ "entityName": "Profilo utente", "observations": ["Old preference."] }]
+  "deletions": [{ "entityName": "User profile", "observations": ["Old preference."] }]
 }
 ```
 
@@ -124,7 +124,7 @@ Output: string `Deleted observations from entities (<scope>): <names>`.
 ```json
 {
   "scope": "project",
-  "relations": [{ "from": "BuffyMind", "to": "Cloudflare D1", "relationType": "usa" }]
+  "relations": [{ "from": "BuffyMind", "to": "Cloudflare D1", "relationType": "uses" }]
 }
 ```
 

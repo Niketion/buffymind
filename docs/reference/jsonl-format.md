@@ -5,7 +5,7 @@ BuffyMind imports and exports the JSON Lines format used by `@modelcontextprotoc
 ## Entity
 
 ```json
-{"type":"entity","name":"Profilo utente","entityType":"persona","observations":["Sviluppatore backend (esempio).","Preferisce risposte brevi in italiano (esempio)."]}
+{"type":"entity","name":"User profile","entityType":"person","observations":["Backend developer (example).","Prefers short answers in English (example)."]}
 ```
 
 Fields:
@@ -18,7 +18,7 @@ Fields:
 ## Relation
 
 ```json
-{"type":"relation","from":"Profilo utente","to":"PostgreSQL","relationType":"usa"}
+{"type":"relation","from":"User profile","to":"PostgreSQL","relationType":"uses"}
 ```
 
 Fields:
@@ -31,9 +31,9 @@ Fields:
 Example file: `examples/memory.example.jsonl`.
 
 ```jsonl
-{"type":"entity","name":"Profilo utente","entityType":"persona","observations":["Sviluppatore backend (esempio)."]}
-{"type":"entity","name":"PostgreSQL","entityType":"tecnologia","observations":["Database relazionale usato nel progetto di esempio."]}
-{"type":"relation","from":"Profilo utente","to":"PostgreSQL","relationType":"usa"}
+{"type":"entity","name":"User profile","entityType":"person","observations":["Backend developer (example)."]}
+{"type":"entity","name":"PostgreSQL","entityType":"technology","observations":["Relational database used in the example project."]}
+{"type":"relation","from":"User profile","to":"PostgreSQL","relationType":"uses"}
 ```
 
 ## Import rules
