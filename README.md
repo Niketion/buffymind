@@ -1,6 +1,5 @@
-# BuffyMind
+<img src="assets/mascot.webp" alt="BuffyMind mascot" width="80" />
 
-![BuffyMind mascot](assets/mascot.webp)
 
 BuffyMind is a Model Context Protocol (MCP) server on Cloudflare Workers with persistent memory in Cloudflare D1. It exposes a knowledge graph compatible with `@modelcontextprotocol/server-memory`, so an AI agent like Freebuff can remember preferences, work context and project facts across chats and devices.
 
