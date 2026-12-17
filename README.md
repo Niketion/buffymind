@@ -29,21 +29,9 @@ You deploy the memory server in your own Cloudflare account. Freebuff can retrie
 
 ## See it in action
 
+[![BuffyMind saves a PostgreSQL preference from a chat on a laptop. In a new chat on a desktop, Freebuff recalls the preference and recommends PostgreSQL for a new API.](assets/chat-example.png)](assets/chat-example.png)
+
 *Illustrative conversation with both devices connected to the same BuffyMind instance.*
-
-### Chat 1 · Laptop
-
-> **You** — I prefer PostgreSQL for new backend services.
-
-**Saved automatically** in `personal` after Freebuff checks for an existing preference.
-
-### Chat 2 · Desktop
-
-> **You** — Which database should I use for this new API?
->
-> **Freebuff** — I’d start with PostgreSQL, since that’s your usual choice for backend services.
-
-**Recalled** from the same BuffyMind instance before Freebuff replies.
 
 ### Examples
 

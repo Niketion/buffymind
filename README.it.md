@@ -29,21 +29,9 @@ Distribuisci il server di memoria nel tuo account Cloudflare. Freebuff può cons
 
 ## BuffyMind in azione
 
+[![BuffyMind salva la preferenza per PostgreSQL da una chat sul portatile. In una nuova chat sul desktop, Freebuff recupera la preferenza e consiglia PostgreSQL per una nuova API.](assets/chat-example.png)](assets/chat-example.png)
+
 *Conversazione illustrativa con entrambi i dispositivi collegati alla stessa istanza BuffyMind.*
-
-### Chat 1 · Portatile
-
-> **Tu** — Per i nuovi servizi backend preferisco PostgreSQL.
-
-**Salvata automaticamente** in `personal` dopo che Freebuff ha verificato se la preferenza era già registrata.
-
-### Chat 2 · Desktop
-
-> **Tu** — Quale database mi consigli per questa nuova API?
->
-> **Freebuff** — Partirei da PostgreSQL, visto che lo preferisci per i servizi backend.
-
-**Recuperata** dalla stessa istanza BuffyMind prima che Freebuff risponda.
 
 ### Esempi
 
