@@ -1,5 +1,5 @@
-// Copia questo file in wrangler.jsonc e sostituisci il database_id con il tuo.
-// Non committare wrangler.jsonc se contiene identificativi reali dell'account.
+// Copy this file to wrangler.jsonc and set database_id to your database ID.
+// Keep wrangler.jsonc out of Git if it contains real account identifiers.
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "buffymind",

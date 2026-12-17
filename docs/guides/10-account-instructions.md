@@ -4,6 +4,8 @@
 
 Apply the global BuffyMind Account Instructions through the verified GET/PUT mechanism, without losing other instructions.
 
+The PUT operation is an experimental integration. Freebuff does not document it as a supported public API.
+
 ## Prerequisites
 
 - Freebuff account with the `personal-memory` skill enabled (guide 09).

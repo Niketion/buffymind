@@ -18,9 +18,9 @@ Read:
 Ask the user which problem occurred (if not already clear):
 
 1. **Lost or compromised MCP token**: rotate `MCP_TOKEN` in Cloudflare (`npx wrangler secret put MCP_TOKEN`), update the Bearer header of Custom MCP `personal-memory` in Freebuff, update local script environment variables. Do not print the token.
-2. **Worker missing or misconfigured**: recreate `server/wrangler.jsonc` from `wrangler.jsonc.example` with the existing `database_id`, run `npm ci`, `npm run typecheck`, `npx wrangler secret put MCP_TOKEN` if needed, `npm run deploy`.
-3. **D1 database lost**: create a new D1 database, update `database_id`, apply migrations (`npx wrangler d1 migrations apply buffymind-db --remote`), deploy the Worker, set `MCP_TOKEN`, register the Custom MCP, then import the latest per-scope backups with `mode: "merge"` using guide 13.
-4. **Freebuff configuration lost**: register the remote Custom MCP `personal-memory`, create/enable skill `personal-memory` from `freebuff/skills/personal-memory/SKILL.md`, apply Account Instructions from `freebuff/account-instructions.md` with the verified GET/PUT mechanism. Preserve other instructions, skills and integrations.
+2. **Worker missing or misconfigured**: recreate `server/wrangler.jsonc` from `wrangler.jsonc.example` with the existing database name and ID. Run `npm ci`, `npm run typecheck` and `npm run deploy` from `server/`. Set `MCP_TOKEN` after deployment if the secret is missing.
+3. **D1 database lost**: create a replacement database, set its name and ID in the Worker configuration and apply migrations with `npx wrangler d1 migrations apply <database-name> --remote`. Deploy the Worker, verify its secret and connector, then merge the latest per-scope backups following guide 13.
+4. **Freebuff configuration lost**: restore the remote Custom MCP `personal-memory`, enable the bundled skill and restore the BuffyMind Account Instructions block. Guide 10 describes the experimental PUT integration. Preserve other instructions, skills and integrations.
 5. **Skill or instructions not loaded**: check skill `enabled` state, description, instructions, and Account Instructions presence. Fix only missing items.
 
 Rules:

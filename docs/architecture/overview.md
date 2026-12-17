@@ -2,6 +2,8 @@
 
 ## Components
 
+The Worker is written in TypeScript. It uses Cloudflare’s Agents SDK for the transport, the MCP TypeScript SDK v2 for server tools, and Zod for input validation. Wrangler manages deployment and D1 migrations.
+
 ```mermaid
 flowchart LR
     FB[Freebuff / AI agent] -->|POST /mcp + Bearer| W[Cloudflare Worker]

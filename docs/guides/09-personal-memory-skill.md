@@ -24,13 +24,13 @@ Configure the final `personal-memory` skill in the Freebuff account, enabled and
 6. Save and sync. Freebuff syncs account skills between web and Desktop.
 7. In a new chat the skill is offered with name and description; the agent loads it with `cloud_read_skill` at the start of the conversation.
 
-Final description:
+English translation of the skill description:
 
 ```text
-Usa questa skill in ogni conversazione: caricala automaticamente all'inizio di ogni nuova chat, recupera i ricordi rilevanti dal server MCP BuffyMind (personal-memory) prima di rispondere e salva automaticamente i nuovi fatti durevoli senza che l'utente lo chieda.
+Use this skill in every conversation. Load it automatically at the start of each new chat, retrieve relevant memories from the BuffyMind MCP server (personal-memory) before answering, and automatically save new durable facts without waiting for the user to ask.
 ```
 
-The verified skill text is in Italian. Keep it unchanged to match the live account configuration.
+Copy the verified Italian text from the [bundled skill](../../freebuff/skills/personal-memory/SKILL.md) to match the verified account configuration.
 
 ## Commands
 

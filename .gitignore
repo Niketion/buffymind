@@ -58,5 +58,8 @@ Thumbs.db
 wrangler.jsonc
 server/wrangler.jsonc
 
-# Public mascot image
+# Public brand assets
 !assets/mascot.webp
+!assets/mascot-transparent.png
+!assets/banner.webp
+!assets/social-preview.png

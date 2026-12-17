@@ -8,6 +8,7 @@
 - [JSONL format](reference/jsonl-format.md) — format compatible with `@modelcontextprotocol/server-memory`.
 - [Configuration](reference/configuration.md) — variables, secrets, Freebuff files, scripts.
 - [Troubleshooting](troubleshooting/TROUBLESHOOTING.md) — quick diagnosis of common problems.
+- [Brand assets](../assets/README.md) — mascot, banner, social preview and proposed repository metadata.
 
 ## Step-by-step guides
 

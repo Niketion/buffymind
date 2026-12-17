@@ -11,7 +11,7 @@ Check that the computer has the tools needed to install, deploy or use BuffyMind
 
 ## Steps
 
-1. Install **Node.js 20+** (24 recommended) and npm from <https://nodejs.org/>.
+1. Install **Node.js 22.19+** (24 LTS recommended) and npm from <https://nodejs.org/> to run the version of Wrangler locked by the project.
 2. Install **Git** from <https://git-scm.com/>.
 3. Install **Freebuff Desktop** (or use the Freebuff CLI) and sign in with the account that will use memory.
 4. Check the tool versions in the terminal.
@@ -33,14 +33,14 @@ Notes:
 
 ## Expected result
 
-- `node -v` shows `v20.x` or later.
+- `node -v` shows `v22.19.0` or later.
 - `npm -v`, `git --version` and `npx wrangler --version` show version numbers.
 - Freebuff is open and the account is signed in.
 
 ## Common errors
 
 - `node: command not found`: Node is not in PATH. Reopen the terminal after installation.
-- Wrangler requires Node 20+: update Node.
+- If Wrangler rejects your Node.js version, update Node.js to meet the requirement above.
 - Freebuff cannot connect: check network, firewall or VPN.
 
 ## Rollback

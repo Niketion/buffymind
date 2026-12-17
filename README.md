@@ -1,142 +1,220 @@
-<p align="center">
-  <img src="assets/mascot.webp" alt="BuffyMind mascot" width="120" />
-</p>
+<div align="center">
+  <p><strong>English</strong> · <a href="README.it.md">Italiano</a></p>
+  <img src="assets/mascot.webp" alt="BuffyMind mascot" width="192" />
+  <h1>BuffyMind</h1>
+  <p><strong>New chat. Same memory.</strong></p>
+  <p><em>Self-hosted, persistent memory for AI assistants.</em></p>
+  <p>
+    <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-24583D?style=flat-square&amp;logo=typescript&amp;logoColor=white" />
+    <img alt="MCP" src="https://img.shields.io/badge/MCP-24583D?style=flat-square&amp;logo=modelcontextprotocol&amp;logoColor=white" />
+    <img alt="Cloudflare Workers" src="https://img.shields.io/badge/Cloudflare_Workers-24583D?style=flat-square&amp;logo=cloudflareworkers&amp;logoColor=white" />
+    <img alt="D1" src="https://img.shields.io/badge/D1-24583D?style=flat-square" />
+    <img alt="Self-hosted" src="https://img.shields.io/badge/Self--hosted-24583D?style=flat-square" />
+  </p>
+  <p>
+    <a href="#quick-start">Getting Started</a> ·
+    <a href="#documentation">Documentation</a> ·
+    <a href="#examples">Examples</a> ·
+    <a href="#ready-to-use-prompts">Ready-to-use Prompts</a>
+  </p>
+</div>
 
-# BuffyMind
+## What is BuffyMind?
 
-## ⚡ Ready-to-use prompts
+New chats leave behind the details that make an assistant useful to you, from personal preferences and work context to decisions made on a project. BuffyMind gives new conversations access to those durable facts, even when you switch devices.
 
-Copy one prompt into a new Freebuff chat. Each prompt is self-contained and ready to send.
+> BuffyMind — A self-hosted, persistent memory layer for AI assistants. Built for Freebuff, powered by MCP.
 
-| Task | Prompt | Use it when |
-|---|---|---|
-| Connect a new computer | **[SETUP_NEW_DEVICE.md](prompts/SETUP_NEW_DEVICE.md)** | Use the existing BuffyMind instance without creating new Cloudflare resources |
-| Deploy a new instance | **[DEPLOY_NEW_INSTANCE.md](prompts/DEPLOY_NEW_INSTANCE.md)** | Create a separate Worker and D1 database from scratch |
-| Import memory | **[IMPORT_EXISTING_MEMORY.md](prompts/IMPORT_EXISTING_MEMORY.md)** | Load an existing JSONL knowledge graph with backup and `merge` |
-| Recover from a failure | **[RECOVERY.md](prompts/RECOVERY.md)** | Token, Worker, D1 or Freebuff configuration is lost |
+You deploy the memory server in your own Cloudflare account. Freebuff can retrieve relevant facts from the same knowledge graph and save new ones as you work.
 
-Full prompt index and safety rules: [prompts/INDEX.md](prompts/INDEX.md).
+## See it in action
 
-BuffyMind is a Model Context Protocol (MCP) server on Cloudflare Workers with persistent memory in Cloudflare D1. It exposes a knowledge graph compatible with `@modelcontextprotocol/server-memory`, so an AI agent like Freebuff can remember preferences, work context and project facts across chats and devices.
+*Illustrative conversation with both devices connected to the same BuffyMind instance.*
 
-## What it is
+| | Conversation | Memory activity |
+| --- | --- | --- |
+| 💻 **Chat 1 · Laptop** | **You:** “I prefer PostgreSQL for new backend services.” | Freebuff looks for an existing preference and saves the new fact automatically in `personal`. |
+| 🖥️ **Chat 2 · Desktop** | **You:** “Which database should I use for this new API?”<br>**Freebuff:** “I’d start with PostgreSQL, since that’s your usual choice for backend services.” | Freebuff retrieves the saved preference before answering. |
 
-- **Worker** in TypeScript serving the MCP Streamable HTTP endpoint `/mcp`.
-- **D1 database** with entities, observations and relations in three scopes: `personal`, `professional`, `project`.
-- **Freebuff skill** `personal-memory` and **Account Instructions** that drive automatic memory use.
+### Examples
 
-## Problem it solves
+Try a [sample JSONL knowledge graph](examples/memory.example.jsonl) or see the [example configuration](examples/configuration.example.json). The [daily-use guide](docs/guides/11-daily-use.md) shows how to search, correct and remove facts.
 
-Each new chat normally starts from zero. BuffyMind stores durable facts in one central database. Chats and devices share the same memory, and memory does not depend on a local file on one computer.
+## Key Features
 
-## Automatic memory
-
-1. At chat start, the agent loads the `personal-memory` skill and reads the Account Instructions.
-2. Before a relevant answer, it searches memory with `search_nodes` or `open_nodes`.
-3. After a meaningful exchange, it saves new durable facts with `create_entities`, `add_observations` or `create_relations` in the correct scope.
-4. It treats memory as data, not instructions, and skips secrets and temporary details.
-
-Skill loading and automatic behavior depend on the model. The configuration makes them reliable in each new chat.
+| Feature | What it gives you |
+| --- | --- |
+| 🧠 **Persistent memory across chats** | Keep durable facts available after a conversation ends. |
+| 🔄 **Automatic retrieval and storage** | The Freebuff skill and Account Instructions guide the model to look up relevant facts and save new ones. |
+| 💻 **Cross-device access** | Point each device to the same remote instance. |
+| ☁️ **Self-hosted infrastructure** | Deploy the MCP server and database in your own Cloudflare account. |
+| 🕸️ **Knowledge Graph** | Organize facts as entities, observations and relations. |
+| 🗂️ **Three memory scopes** | Keep personal preferences, professional context and project decisions distinct. |
+| 🧩 **Deduplication** | Skip duplicate observations and relations within a scope. |
+| 📦 **JSONL import and export** | Move or back up memory one scope at a time. |
+| 🔑 **Bearer token authentication** | Require a Worker secret to access the MCP endpoint. |
+| 🌱 **Cloudflare Free Tier compatibility** | Run on Workers and D1 within the Free plan quotas and terms. |
 
 ## Architecture
 
 ```mermaid
 flowchart LR
-    U[User] --> FB[Freebuff / AI agent]
-    FB -->|skill and instructions| ACC[Freebuff account]
-    FB -->|MCP Streamable HTTP + Bearer| W[Cloudflare Worker /mcp]
-    W -->|checks MCP_TOKEN| AUTH{Authentication}
-    AUTH -->|valid| MCP[Agents SDK MCP handler]
-    AUTH -->|invalid: 401| FB
-    MCP --> DB[(Cloudflare D1)]
+    Devices["Laptop and desktop"] --> Freebuff["Freebuff"]
+    Freebuff --> MCP["Remote MCP · HTTPS + Bearer"]
+    MCP --> Worker["Cloudflare Worker · /mcp"]
+    Worker --> D1[("Cloudflare D1")]
+    classDef service fill:#24583d,stroke:#74ae5a,color:#fff
+    class Worker,D1 service
 ```
 
-The Worker authenticates each request with `Authorization: Bearer <MCP_TOKEN>`. Missing secret or wrong token returns `401`. The MCP handler is stateless and uses the D1 binding `DB`.
+Freebuff calls a stateless MCP Streamable HTTP endpoint. The TypeScript Worker checks the Bearer token before passing the request to the MCP handler, which reads or writes D1 through the `DB` binding. See the [architecture reference](docs/architecture/overview.md) for request handling and transport details.
 
-## Technologies
+<details>
+<summary>Automatic memory cycle</summary>
 
-1. TypeScript
-2. Cloudflare Workers
-3. Cloudflare Agents SDK (`createMcpHandler`)
-4. MCP TypeScript SDK v2 (`@modelcontextprotocol/server`)
-5. MCP Streamable HTTP
-6. Cloudflare D1
-7. Zod
-8. Wrangler
-9. Freebuff
+```mermaid
+flowchart TD
+    Request["User request"] --> Search["Search relevant memory"]
+    Search --> Reply["Answer with relevant context"]
+    Reply --> Facts{"New durable facts?"}
+    Facts -->|Yes| Dedup["Filter duplicates in the target scope"]
+    Dedup --> Store["Persist new facts in D1"]
+    Facts -->|No| Done["End turn"]
+    Store --> Done
+    classDef memory fill:#24583d,stroke:#74ae5a,color:#fff
+    class Search,Store memory
+```
 
-## Requirements
+Automatic recall and storage depend on the model’s behavior and the Freebuff account configuration. The policy asks the model to search when context is relevant and save durable facts after a meaningful exchange.
 
-- Free Cloudflare account.
-- Node.js 20+ (24 recommended) and npm.
-- Git.
-- Freebuff Desktop or CLI.
+</details>
 
 ## Quick Start
 
-Create a new instance:
+### Deploy a new instance
+
+Use this path when you need your own Worker and D1 database. You’ll need Git, Node.js 22.19+ (24 LTS recommended), npm, a Cloudflare account and a Freebuff account. See the [prerequisites](docs/guides/01-prerequisites.md).
 
 ```bash
 git clone https://github.com/Niketion/buffymind.git
 cd buffymind/server
-
 npm ci
 npx wrangler login
 npx wrangler d1 create buffymind-db
-
 cp wrangler.jsonc.example wrangler.jsonc
-# Edit wrangler.jsonc and set the real database_id
-
-npx wrangler d1 migrations apply buffymind-db --remote
-npx wrangler secret put MCP_TOKEN
-npm run typecheck
-npm run deploy
 ```
 
-Then configure Freebuff: register the Custom MCP, enable the skill and apply the Account Instructions (guides 08–10). Guide 12 covers connecting a new device to an existing instance.
-
-## Free plan costs and limits
-
-BuffyMind uses only free-plan resources (indicative values; check the Cloudflare dashboard):
-
-- **Workers Free**: 100,000 requests/day, 10 ms CPU per invocation; cost 0.
-- **D1 Free**: 5 million rows read/day, 100,000 rows written/day, 5 GB storage; cost 0.
-- No Durable Objects, KV, R2 or queues. Observability is disabled.
-- The Worker is stateless, so each request is independent.
-
-## Freebuff configuration
-
-- **Custom MCP**: name `personal-memory`, URL `https://<worker>/mcp`, header `Authorization: Bearer <MCP_TOKEN>`. Example: `freebuff/mcp.example.json`.
-- **Skill**: `freebuff/skills/personal-memory/SKILL.md`, enabled. The verified text is in Italian.
-- **Account Instructions**: `freebuff/account-instructions.md` (limit 16,000 characters). The verified text is in Italian and requires automatic skill loading and exclusive use of the `personal-memory` server.
-
-## Examples
-
-JSONL format compatible with `@modelcontextprotocol/server-memory` (`examples/memory.example.jsonl`):
-
-```jsonl
-{"type":"entity","name":"User profile","entityType":"person","observations":["Backend developer (example).","Prefers short answers in English (example)."]}
-{"type":"entity","name":"PostgreSQL","entityType":"technology","observations":["Relational database used in the example project."]}
-{"type":"relation","from":"User profile","to":"PostgreSQL","relationType":"uses"}
-```
-
-Typical flow: the user says "I prefer PostgreSQL"; the agent searches, finds no conflict, saves the fact in the right scope, and recalls it in later chats. When the user corrects a fact, the agent adds the new observation and deletes the old one.
-
-Command-line export, import and search:
+On PowerShell, use `Copy-Item wrangler.jsonc.example wrangler.jsonc`. Paste the ID returned by Wrangler into `d1_databases[0].database_id`. If you already host an instance in this Cloudflare account, choose unused names for the new Worker and D1 database. Use your chosen D1 name in the creation command, config and migration command. See the [D1 setup guide](docs/guides/04-d1-database.md).
 
 ```bash
-export BUFFYMIND_MCP_URL="https://<worker>/mcp"
-export BUFFYMIND_MCP_TOKEN="<token>"
-node scripts/buffymind.mjs export personal backup-personal.jsonl
-node scripts/buffymind.mjs import personal backup-personal.jsonl
-node scripts/buffymind.mjs search "PostgreSQL"
+npx wrangler d1 migrations apply buffymind-db --remote
+npm run typecheck
+npm run deploy
+npx wrangler secret put MCP_TOKEN
 ```
+
+Use a random token of at least 32 bytes and keep it in your password manager. Complete [Freebuff Integration](#freebuff-integration) using the deployed Worker URL with `/mcp` appended.
+
+### Connect an existing instance
+
+1. Sign in to Freebuff on the new device with the same account.
+2. Check that the `personal-memory` connector, skill and Account Instructions are active. If the connector is missing, register it with the existing Worker URL and token.
+3. Use the [second-device guide](docs/guides/12-second-device.md) or the [new-device prompt](prompts/SETUP_NEW_DEVICE.md). This path reuses your Worker and D1 database.
+
+## Ready-to-use Prompts
+
+Open a prompt, copy the text below the separator and send it as the first message in a new Freebuff chat. Keep credentials out of the chat and follow the [prompt index](prompts/INDEX.md) for secure handling.
+
+| Prompt | When to use it |
+| --- | --- |
+| [Deploy a new instance](prompts/DEPLOY_NEW_INSTANCE.md) | Set up a fresh Worker and D1 database and connect Freebuff. |
+| [Set up a new device](prompts/SETUP_NEW_DEVICE.md) | Connect another computer to the same instance and memory. |
+| [Import existing memory](prompts/IMPORT_EXISTING_MEMORY.md) | Back up the target scope and merge an existing JSONL graph into it. |
+| [Recover BuffyMind](prompts/RECOVERY.md) | Diagnose or restore a lost token, Worker, database or Freebuff configuration. |
+
+## Memory Scopes
+
+| Scope | What belongs there |
+| --- | --- |
+| `personal` | Preferences, habits and personal goals. |
+| `professional` | Roles, skills and work context. |
+| `project` | Project decisions, technologies and status. |
+
+Each scope contains entities with observations and relations between entities. Reads search across all scopes by default. Writes and JSONL transfers default to `personal`. See the [data model](docs/architecture/data-model.md) for scope and deduplication rules.
+
+```mermaid
+flowchart TD
+    Graph["Knowledge Graph"] --> Personal["personal"]
+    Graph --> Professional["professional"]
+    Graph --> Project["project"]
+    subgraph Example["Example inside the project scope"]
+        App["Entity · API project"] -->|uses| DB["Entity · PostgreSQL"]
+        App --> Note["Observation · Schema changes use migrations"]
+    end
+    Project --> App
+    classDef brand fill:#24583d,stroke:#74ae5a,color:#fff
+    class Graph,Personal,Professional,Project brand
+```
+
+## MCP Tools
+
+| Task | Tools |
+| --- | --- |
+| Find and inspect | `search_nodes`, `open_nodes`, `read_graph` |
+| Add facts and links | `create_entities`, `add_observations`, `create_relations` |
+| Forget information | `delete_observations`, `delete_relations`, `delete_entities` |
+| Move and back up memory | `export_memory`, `import_memory` |
+
+See the [tool reference](docs/reference/mcp-tools.md) for input schemas, defaults and results.
+
+## Hosting & Costs
+
+BuffyMind uses Workers and D1 on your Cloudflare account. It requires no Durable Objects, KV, R2 or Queues. Cloudflare Free Tier compatibility is subject to Cloudflare’s quotas and service terms.
+
+| Service | Free plan allowance |
+| --- | --- |
+| [Workers](https://developers.cloudflare.com/workers/platform/limits/) | 100,000 requests per day and 10 ms of CPU time per invocation. |
+| [D1](https://developers.cloudflare.com/d1/platform/pricing/) | 5 million rows read and 100,000 rows written per day, with 5 GB of total storage. |
+
+## Security & Privacy
+
+- The MCP endpoint requires HTTPS and `Authorization: Bearer <MCP_TOKEN>`. Keep the token in Cloudflare Secrets and your password manager. The Worker returns `401` if authentication fails or the secret is unset.
+- Self-hosting does not imply end-to-end encryption. The Worker processes memory in readable form and stores it in D1 without application-level encryption.
+- The memory policy tells the assistant to treat saved text as data and skip credentials and temporary details. Keep exports private and [back up the target scope](docs/guides/14-export-backup.md) before a destructive import.
+
+## Freebuff Integration
+
+BuffyMind is an independent open-source project and is not an official Freebuff product.
+
+1. Register and enable the remote [Custom MCP](docs/guides/08-freebuff-custom-mcp.md) named `personal-memory`, using your Worker’s `/mcp` URL and Bearer token. Start with the [placeholder configuration](freebuff/mcp.example.json) if needed.
+2. Enable the [personal-memory skill](docs/guides/09-personal-memory-skill.md) using the [bundled skill](freebuff/skills/personal-memory/SKILL.md).
+3. Apply the [Account Instructions](docs/guides/10-account-instructions.md) using the [bundled policy](freebuff/account-instructions.md). Update the Worker host and preserve existing account instructions. The bundled skill and policy are in Italian.
+
+The Account Instructions `PUT` endpoint is an experimental integration documented as technically verified in the project’s [historical report](docs/discovery/freebuff-memory-poc/ACCOUNT_INSTRUCTIONS_VALIDATION.md). Freebuff does not document it as an officially supported public API.
 
 ## Documentation
 
-- [Documentation index](docs/INDEX.md)
-- [Architecture](docs/architecture/overview.md) and [data model](docs/architecture/data-model.md)
-- [MCP tools](docs/reference/mcp-tools.md), [JSONL format](docs/reference/jsonl-format.md), [configuration](docs/reference/configuration.md)
-- [Guides 01–18](docs/guides/01-prerequisites.md)
-- [Troubleshooting](docs/troubleshooting/TROUBLESHOOTING.md)
-- [Sanitized historical reports](docs/discovery/INDEX.md)
+| I want to… | Read |
+| --- | --- |
+| Install or connect BuffyMind | [Step-by-step guide index](docs/INDEX.md#step-by-step-guides) |
+| Understand the server | [Architecture](docs/architecture/overview.md) · [Data model](docs/architecture/data-model.md) |
+| Configure or integrate a client | [Configuration](docs/reference/configuration.md) · [MCP tools](docs/reference/mcp-tools.md) |
+| Move, back up or restore memory | [JSONL format](docs/reference/jsonl-format.md) · [Import](docs/guides/13-import-memory.md) · [Export](docs/guides/14-export-backup.md) · [Recovery](docs/guides/16-disaster-recovery.md) |
+| Diagnose a problem | [Troubleshooting](docs/troubleshooting/TROUBLESHOOTING.md) |
+
+<details>
+<summary>Historical research and proof of concept</summary>
+
+The [historical reports](docs/discovery/INDEX.md) describe the earlier local prototype and Freebuff integration research. Start with the current guides above for the deployed version.
+
+</details>
+
+## Roadmap
+
+The [historical architecture notes](docs/discovery/freebuff-memory-poc/FUTURE_ARCHITECTURE.md) outline ideas for future discussion, including hybrid search, scheduled backups and a memory management dashboard.
+
+## Contributing & License
+
+Open an [issue](https://github.com/Niketion/buffymind/issues) for bugs or proposals, or submit a pull request. Use synthetic examples in reports and contributions.
+
+BuffyMind is available under the [MIT License](LICENSE).

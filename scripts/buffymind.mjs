@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-// BuffyMind CLI: export, import e ricerca tramite l'endpoint MCP Streamable HTTP.
-// Variabili d'ambiente richieste:
-//   BUFFYMIND_MCP_URL   URL completo, per esempio https://<worker>/mcp
-//   BUFFYMIND_MCP_TOKEN token Bearer (secret MCP_TOKEN)
-// Il token non viene mai stampato.
+// BuffyMind CLI: export, import, and search via the MCP Streamable HTTP endpoint.
+// Required environment variables:
+//   BUFFYMIND_MCP_URL   Full URL, for example https://<worker>/mcp
+//   BUFFYMIND_MCP_TOKEN Bearer token (MCP_TOKEN secret)
+// The CLI never prints the token.
 
 import fs from "node:fs";
 
@@ -12,17 +12,17 @@ const token = process.env.BUFFYMIND_MCP_TOKEN;
 
 function usage() {
   console.error(
-    "Uso:\n" +
+    "Usage:\n" +
       "  node scripts/buffymind.mjs export <scope> [file]\n" +
       "  node scripts/buffymind.mjs import <scope> <file> [--replace]\n" +
       "  node scripts/buffymind.mjs search <query> [scope]\n" +
       "\nScope: personal | professional | project\n" +
-      "Variabili: BUFFYMIND_MCP_URL, BUFFYMIND_MCP_TOKEN",
+      "Environment variables: BUFFYMIND_MCP_URL, BUFFYMIND_MCP_TOKEN",
   );
 }
 
 if (!url || !token) {
-  console.error("Errore: imposta BUFFYMIND_MCP_URL e BUFFYMIND_MCP_TOKEN.");
+  console.error("Error: set BUFFYMIND_MCP_URL and BUFFYMIND_MCP_TOKEN.");
   process.exit(1);
 }
 
@@ -31,7 +31,7 @@ const args = process.argv.slice(2);
 const command = args[0];
 
 function fail(message) {
-  console.error("Errore: " + message);
+  console.error("Error: " + message);
   process.exit(1);
 }
 
@@ -45,7 +45,7 @@ function parseResponseBody(text) {
       return null;
     }
   }
-  // Risposte SSE: cerca le righe data: con il messaggio JSON-RPC.
+  // Look for SSE data lines containing the JSON-RPC message.
   let last = null;
   for (const line of trimmed.split(/\r?\n/)) {
     if (!line.startsWith("data:")) continue;
@@ -55,7 +55,7 @@ function parseResponseBody(text) {
       last = JSON.parse(data);
       if (last && last.id !== undefined) return last;
     } catch {
-      // ignora righe non JSON
+      // Ignore non-JSON lines.
     }
   }
   return last;
@@ -76,13 +76,13 @@ async function rpc(method, params, id) {
   if (!res.ok) throw new Error("HTTP " + res.status + ": " + text.slice(0, 300));
   if (id === undefined) return null;
   const parsed = parseResponseBody(text);
-  if (!parsed) throw new Error("Risposta MCP vuota o non valida");
+  if (!parsed) throw new Error("Empty or invalid MCP response");
   if (parsed.error) throw new Error(parsed.error.message || JSON.stringify(parsed.error));
   return parsed.result;
 }
 
 async function callTool(name, toolArgs) {
-  // Initialize + initialized notification per compatibilita con client MCP 2025.
+  // Initialize and notify for compatibility with the 2025 MCP protocol.
   await rpc("initialize", {
     protocolVersion: "2025-06-18",
     capabilities: {},
@@ -104,12 +104,12 @@ async function main() {
 
   if (command === "export") {
     const scope = args[1];
-    if (!scopes.has(scope)) fail("scope non valido. Usa personal, professional o project.");
+    if (!scopes.has(scope)) fail("Invalid scope. Use personal, professional, or project.");
     const outFile = args[2];
     const text = await callTool("export_memory", { scope });
     if (outFile) {
       fs.writeFileSync(outFile, text.endsWith("\n") ? text : text + (text ? "\n" : ""), "utf8");
-      console.log("Esportate " + text.split(/\r?\n/).filter(Boolean).length + " righe in " + outFile);
+      console.log("Exported " + text.split(/\r?\n/).filter(Boolean).length + " lines to " + outFile);
     } else {
       process.stdout.write(text + (text.endsWith("\n") || !text ? "" : "\n"));
     }
@@ -118,10 +118,10 @@ async function main() {
 
   if (command === "import") {
     const scope = args[1];
-    if (!scopes.has(scope)) fail("scope non valido. Usa personal, professional o project.");
+    if (!scopes.has(scope)) fail("Invalid scope. Use personal, professional, or project.");
     const file = args[2];
-    if (!file) fail("specifica il file JSONL da importare.");
-    if (!fs.existsSync(file)) fail("file non trovato: " + file);
+    if (!file) fail("Specify the JSONL file to import.");
+    if (!fs.existsSync(file)) fail("File not found: " + file);
     const replace = args.includes("--replace");
     const jsonl = fs.readFileSync(file, "utf8");
     const text = await callTool("import_memory", {
@@ -135,9 +135,9 @@ async function main() {
 
   if (command === "search") {
     const query = args[1];
-    if (!query) fail("specifica la query di ricerca.");
+    if (!query) fail("Specify a search query.");
     const scope = args[2];
-    if (scope !== undefined && !scopes.has(scope)) fail("scope non valido.");
+    if (scope !== undefined && !scopes.has(scope)) fail("Invalid scope.");
     const toolArgs = scope ? { query, scope } : { query };
     console.log(await callTool("search_nodes", toolArgs));
     return;
@@ -148,6 +148,6 @@ async function main() {
 }
 
 main().catch((error) => {
-  console.error("Errore: " + (error instanceof Error ? error.message : String(error)));
+  console.error("Error: " + (error instanceof Error ? error.message : String(error)));
   process.exit(1);
 });
