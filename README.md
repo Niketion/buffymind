@@ -109,6 +109,19 @@ node scripts/buffymind.mjs import personal backup-personal.jsonl
 node scripts/buffymind.mjs search "PostgreSQL"
 ```
 
+## Ready-to-use prompts
+
+Copy one prompt into a new Freebuff chat. Each prompt is self-contained.
+
+| Task | Prompt | Use it when |
+|---|---|---|
+| Connect a new computer | [SETUP_NEW_DEVICE.md](prompts/SETUP_NEW_DEVICE.md) | Use the existing BuffyMind instance without creating new Cloudflare resources |
+| Deploy a new instance | [DEPLOY_NEW_INSTANCE.md](prompts/DEPLOY_NEW_INSTANCE.md) | Create a separate Worker and D1 database from scratch |
+| Import memory | [IMPORT_EXISTING_MEMORY.md](prompts/IMPORT_EXISTING_MEMORY.md) | Load an existing JSONL knowledge graph with backup and `merge` |
+| Recover from a failure | [RECOVERY.md](prompts/RECOVERY.md) | Token, Worker, D1 or Freebuff configuration is lost |
+
+Full prompt index and safety rules: [prompts/INDEX.md](prompts/INDEX.md).
+
 ## Documentation
 
 - [Documentation index](docs/INDEX.md)
@@ -116,5 +129,4 @@ node scripts/buffymind.mjs search "PostgreSQL"
 - [MCP tools](docs/reference/mcp-tools.md), [JSONL format](docs/reference/jsonl-format.md), [configuration](docs/reference/configuration.md)
 - [Guides 01–18](docs/guides/01-prerequisites.md)
 - [Troubleshooting](docs/troubleshooting/TROUBLESHOOTING.md)
-- [Prompts](prompts/SETUP_NEW_DEVICE.md)
 - [Sanitized historical reports](docs/discovery/INDEX.md)

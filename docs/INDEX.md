@@ -30,12 +30,16 @@
 17. [Troubleshooting](guides/17-troubleshooting.md)
 18. [Uninstall and removal](guides/18-uninstall.md)
 
-## Reusable prompts
+## Ready-to-use prompts
 
-- [Set up a new device](prompts/SETUP_NEW_DEVICE.md)
-- [Deploy a new instance](prompts/DEPLOY_NEW_INSTANCE.md)
-- [Import an existing knowledge graph](prompts/IMPORT_EXISTING_MEMORY.md)
-- [Recover the system](prompts/RECOVERY.md)
+Index: [prompts/INDEX.md](../prompts/INDEX.md)
+
+| Task | Prompt | Guides |
+|---|---|---|
+| Connect a new computer to the existing instance | [SETUP_NEW_DEVICE.md](../prompts/SETUP_NEW_DEVICE.md) | 08, 09, 10, 12 |
+| Deploy a new separate instance from scratch | [DEPLOY_NEW_INSTANCE.md](../prompts/DEPLOY_NEW_INSTANCE.md) | 01–10 |
+| Import a JSONL knowledge graph | [IMPORT_EXISTING_MEMORY.md](../prompts/IMPORT_EXISTING_MEMORY.md) | 13, 14 |
+| Recover after token, Worker, D1 or account config loss | [RECOVERY.md](../prompts/RECOVERY.md) | 16, 17 |
 
 ## Historical discovery and PoC (sanitized)
 
