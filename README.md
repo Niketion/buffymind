@@ -1,4 +1,6 @@
-<img src="assets/mascot.webp" alt="BuffyMind mascot" width="80" />
+<p align="center">
+  <img src="assets/mascot.webp" alt="BuffyMind mascot" width="120" />
+</p>
 
 # BuffyMind
 
