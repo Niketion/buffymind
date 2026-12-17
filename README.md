@@ -2,7 +2,6 @@
 
 # BuffyMind
 
-
 BuffyMind is a Model Context Protocol (MCP) server on Cloudflare Workers with persistent memory in Cloudflare D1. It exposes a knowledge graph compatible with `@modelcontextprotocol/server-memory`, so an AI agent like Freebuff can remember preferences, work context and project facts across chats and devices.
 
 ## What it is
@@ -41,7 +40,15 @@ The Worker authenticates each request with `Authorization: Bearer <MCP_TOKEN>`. 
 
 ## Technologies
 
-TypeScript, Cloudflare Workers, Cloudflare Agents SDK (`createMcpHandler`), MCP TypeScript SDK v2 (`@modelcontextprotocol/server`), MCP Streamable HTTP, Cloudflare D1, Zod, Wrangler, Freebuff.
+1. TypeScript
+2. Cloudflare Workers
+3. Cloudflare Agents SDK (`createMcpHandler`)
+4. MCP TypeScript SDK v2 (`@modelcontextprotocol/server`)
+5. MCP Streamable HTTP
+6. Cloudflare D1
+7. Zod
+8. Wrangler
+9. Freebuff
 
 ## Requirements
 
