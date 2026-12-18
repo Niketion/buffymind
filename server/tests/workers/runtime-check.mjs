@@ -95,6 +95,14 @@ const fakeVectorize = {
   async deleteByIds(ids) {
     for (const id of ids) vectors.delete(id);
   },
+  async getByIds(ids) {
+    const found = [];
+    for (const id of ids) {
+      const stored = vectors.get(id);
+      if (stored) found.push({ id, values: stored.values, namespace: stored.namespace, metadata: stored.metadata });
+    }
+    return found;
+  },
 };
 export function wrapEnv(env) {
   return new Proxy(env, {
@@ -158,7 +166,11 @@ function splitSql(sql) {
 
 async function applyMigrations(mf) {
   const db = await mf.getD1Database("DB");
-  for (const file of ["0001_init.sql", "0002_hybrid_search.sql", "0003_hardening.sql"]) {
+  const migrations = fs
+    .readdirSync(path.join(serverDir, "migrations"))
+    .filter((name) => name.endsWith(".sql"))
+    .sort();
+  for (const file of migrations) {
     const sql = fs.readFileSync(path.join(serverDir, "migrations", file), "utf8");
     for (const statement of splitSql(sql)) {
       await db.prepare(statement).run();

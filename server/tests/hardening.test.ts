@@ -73,12 +73,12 @@ describe("hardening: automatic sync retries and recovery", () => {
 
     const first = await processVectorSync(options);
     expect(first.upsertsFailed).toBe(1);
-    let row = testDb.query<{ attempts: number; locked_until: string; exhausted_at: string | null }>(
+    let row = testDb.query<{ attempts: number; locked_until: string | null; exhausted_at: string | null }>(
       "SELECT attempts, locked_until, exhausted_at FROM vector_outbox",
     )[0];
     expect(row.attempts).toBe(1);
     expect(row.exhausted_at).toBeNull();
-    const firstDelay = Date.parse(row.locked_until) - current;
+    const firstDelay = Date.parse(row.locked_until!) - current;
     expect(firstDelay).toBeGreaterThanOrEqual(800);
     expect(firstDelay).toBeLessThanOrEqual(1000);
 
@@ -88,7 +88,7 @@ describe("hardening: automatic sync retries and recovery", () => {
       "SELECT attempts, locked_until, exhausted_at FROM vector_outbox",
     )[0];
     expect(row.attempts).toBe(2);
-    const secondDelay = Date.parse(row.locked_until) - current;
+    const secondDelay = Date.parse(row.locked_until!) - current;
     expect(secondDelay).toBeGreaterThanOrEqual(1600);
     expect(secondDelay).toBeLessThanOrEqual(2000);
 

@@ -27,6 +27,7 @@ export interface IndexStatus {
   pendingDeletes: number;
   retryingDeletes: number;
   exhaustedDeletes: number;
+  pendingTombstones: number;
   oldestPendingAgeSeconds: number | null;
   lastSyncAt: string | null;
   lastIndexedAt: string | null;
@@ -79,6 +80,7 @@ export async function getIndexStatus(
     pendingDeletes,
     retryingDeletes,
     exhaustedDeletes,
+    pendingTombstones,
     oldestPending,
     lastSync,
     lastIndexed,
@@ -128,15 +130,18 @@ export async function getIndexStatus(
       `SELECT COUNT(*) AS n FROM vector_delete_queue WHERE exhausted_at IS NOT NULL${scopeClause}`,
       scopeBindings,
     ),
+    count(db, `SELECT COUNT(*) AS n FROM vector_tombstones${whereScope}`, scopeBindings),
     db
       .prepare(
         `SELECT MIN(ts) AS oldest FROM (
            SELECT created_at AS ts FROM vector_outbox WHERE 1 = 1${scopeClause}
            UNION ALL
            SELECT created_at AS ts FROM vector_delete_queue WHERE 1 = 1${scopeClause}
+           UNION ALL
+           SELECT created_at AS ts FROM vector_tombstones WHERE 1 = 1${scopeClause}
          )`,
       )
-      .bind(...scopeBindings, ...scopeBindings)
+      .bind(...scopeBindings, ...scopeBindings, ...scopeBindings)
       .all<{ oldest: string | null }>(),
     db.prepare("SELECT value FROM index_meta WHERE key = 'last_sync_at'").all<{ value: string }>(),
     db
@@ -178,7 +183,7 @@ export async function getIndexStatus(
   let state: IndexState;
   if (!config.semanticEnabled) state = "disabled";
   else if (exhaustedUpserts > 0 || exhaustedDeletes > 0 || incompatibleVectors > 0) state = "degraded";
-  else if (pendingUpserts > 0 || pendingDeletes > 0) {
+  else if (pendingUpserts > 0 || pendingDeletes > 0 || pendingTombstones > 0) {
     state = retryingUpserts > 0 || retryingDeletes > 0 ? "retrying" : "indexing";
   } else state = "ready";
 
@@ -201,6 +206,7 @@ export async function getIndexStatus(
     pendingDeletes,
     retryingDeletes,
     exhaustedDeletes,
+    pendingTombstones,
     oldestPendingAgeSeconds,
     lastSyncAt: lastSync.results?.[0]?.value ?? null,
     lastIndexedAt: lastIndexed.results?.[0]?.ts ?? null,
@@ -287,22 +293,58 @@ export async function consumeRebuildSlot(
   now: Date = new Date(),
 ): Promise<{ allowed: boolean; retryAfterSeconds: number }> {
   if (cooldownMs <= 0) return { allowed: true, retryAfterSeconds: 0 };
-  const key = `last_rebuild:${scope ?? "all"}`;
-  const last = await getMetaValue(db, key);
-  if (last) {
-    const lastTime = Date.parse(last);
-    if (Number.isFinite(lastTime)) {
-      const elapsed = now.getTime() - lastTime;
-      if (elapsed >= 0 && elapsed < cooldownMs) {
-        return {
-          allowed: false,
-          retryAfterSeconds: Math.ceil((cooldownMs - elapsed) / 1000),
-        };
-      }
+  const nowIso = now.toISOString();
+  const allKeys = [
+    "last_rebuild:all",
+    "last_rebuild:personal",
+    "last_rebuild:professional",
+    "last_rebuild:project",
+  ];
+  const scopeKey = scope ? `last_rebuild:${scope}` : null;
+  // A scoped rebuild is blocked by the global slot and its own slot. A global
+  // rebuild is blocked by any scope slot and writes the global slot plus all
+  // scope slots, so global and scoped cooldowns stay coherent.
+  const checkKeys = scope ? ["last_rebuild:all", scopeKey!] : allKeys;
+  const writeKeys = scope ? [scopeKey!] : allKeys;
+  const selectKeys = writeKeys
+    .map((_, index) => (index === 0 ? "SELECT ? AS k" : "SELECT ?"))
+    .join(" UNION ALL ");
+  const sql = `
+    INSERT INTO index_meta (key, value, updated_at)
+    SELECT k, ?, ? FROM (${selectKeys})
+    WHERE NOT EXISTS (
+      SELECT 1 FROM index_meta
+      WHERE key IN (${checkKeys.map(() => "?").join(", ")})
+        AND julianday(value) IS NOT NULL
+        AND (julianday(?) - julianday(value)) * 86400000.0 >= 0
+        AND (julianday(?) - julianday(value)) * 86400000.0 < ?
+    )
+    ON CONFLICT(key) DO UPDATE SET
+      value = excluded.value,
+      updated_at = excluded.updated_at`;
+  const result = await db
+    .prepare(sql)
+    .bind(nowIso, nowIso, ...writeKeys, ...checkKeys, nowIso, nowIso, cooldownMs)
+    .run();
+  if (Number(result.meta?.changes ?? 0) > 0) return { allowed: true, retryAfterSeconds: 0 };
+
+  const current = await db
+    .prepare(`SELECT key, value FROM index_meta WHERE key IN (${checkKeys.map(() => "?").join(", ")})`)
+    .bind(...checkKeys)
+    .all<{ key: string; value: string }>();
+  let remainingMs = 0;
+  for (const row of current.results ?? []) {
+    const lastTime = Date.parse(row.value);
+    if (!Number.isFinite(lastTime)) continue;
+    const elapsed = now.getTime() - lastTime;
+    if (elapsed >= 0 && elapsed < cooldownMs) {
+      remainingMs = Math.max(remainingMs, cooldownMs - elapsed);
     }
   }
-  await setMetaValue(db, key, now.toISOString(), now);
-  return { allowed: true, retryAfterSeconds: 0 };
+  return {
+    allowed: false,
+    retryAfterSeconds: Math.max(1, Math.ceil((remainingMs || cooldownMs) / 1000)),
+  };
 }
 
 /**

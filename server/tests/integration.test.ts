@@ -257,6 +257,10 @@ describe("configuration and Cloudflare adapters", () => {
       async deleteByIds(ids: string[]) {
         calls.push({ op: "delete", ids });
       },
+      async getByIds(ids: string[]) {
+        calls.push({ op: "getByIds", ids });
+        return [];
+      },
     } as unknown as VectorizeIndex;
     const index = createCloudflareVectorIndex(binding);
     const query = await index.query([1, 0], { topK: 5, namespace: "project", returnMetadata: "all" });

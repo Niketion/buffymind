@@ -65,7 +65,10 @@ describe("reciprocal rank fusion", () => {
     expect(fused[0].score).toBeCloseTo(1 / 3, 12);
 
     expect(() =>
-      reciprocalRankFusion({ keyword: [] }, { key: (item) => item, k: -1 }),
+      reciprocalRankFusion(
+        { keyword: [] as { rank: number; item: string; score: number }[] },
+        { key: (item) => item, k: -1 },
+      ),
     ).toThrow();
   });
 

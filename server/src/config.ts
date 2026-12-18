@@ -18,6 +18,9 @@ export const MAX_IMPORT_JSONL_CHARS = 1_000_000;
 
 export interface AppEnv {
   DB: D1Database;
+  /** Deployment identity exposed only to admin-authenticated checks. */
+  ENVIRONMENT?: string;
+  STAGING_ID?: string;
   MCP_TOKEN?: string;
   /** Optional dedicated secret. When set, maintenance tools require this token. */
   MCP_ADMIN_TOKEN?: string;

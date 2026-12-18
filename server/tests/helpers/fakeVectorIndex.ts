@@ -89,6 +89,22 @@ export class FakeVectorIndex implements VectorIndex {
     }
   }
 
+  async getByIds(ids: string[]): Promise<VectorMatch[]> {
+    const found: VectorMatch[] = [];
+    for (const map of this.namespaces.values()) {
+      for (const id of ids) {
+        const stored = map.get(id);
+        if (!stored) continue;
+        found.push({
+          id,
+          score: 1,
+          ...(stored.metadata ? { metadata: { ...stored.metadata } } : {}),
+        });
+      }
+    }
+    return found;
+  }
+
   countVectors(): number {
     let total = 0;
     for (const map of this.namespaces.values()) total += map.size;

@@ -63,11 +63,10 @@ export class TestD1 {
   constructor(options: { migrations?: string[] } = {}) {
     this.raw = new DatabaseSync(":memory:");
     this.raw.exec("PRAGMA foreign_keys = ON");
-    const migrations = options.migrations ?? [
-      "0001_init.sql",
-      "0002_hybrid_search.sql",
-      "0003_hardening.sql",
-    ];
+    const migrations = options.migrations ?? fs
+      .readdirSync(MIGRATIONS_DIR)
+      .filter((name) => name.endsWith(".sql"))
+      .sort();
     for (const migration of migrations) this.applyMigration(migration);
   }
 

@@ -4,6 +4,8 @@
   "description": "BuffyMind MCP server on Cloudflare Workers with D1",
   "scripts": {
     "typecheck": "tsc --noEmit",
+    "typecheck:tests": "tsc --noEmit -p tsconfig.tests.json",
+    "typecheck:all": "npm run typecheck && npm run typecheck:tests",
     "test": "vitest run",
     "test:workers": "node tests/workers/runtime-check.mjs",
     "benchmark": "vitest run tests/benchmark.test.ts",

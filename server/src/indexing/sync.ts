@@ -29,6 +29,10 @@ export interface VectorSyncOptions {
   retryMaxMs?: number;
   maxAttempts?: number;
   retryExhausted?: boolean;
+  tombstoneLimit?: number;
+  tombstoneVerifyMs?: number;
+  tombstoneConfirmations?: number;
+  tombstoneMaxAgeMs?: number;
   now?: () => Date;
 }
 
@@ -39,8 +43,29 @@ export interface SyncSummary {
   upsertsFailed: number;
   deletes: number;
   deletesFailed: number;
+  tombstonesResolved: number;
+  tombstonesFailed: number;
   pendingUpserts: number;
   pendingDeletes: number;
+  pendingTombstones: number;
+}
+
+class UncertainVectorMutationError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "UncertainVectorMutationError";
+  }
+}
+
+interface ClaimedTombstoneRow {
+  vector_id: string;
+  scope: Scope;
+  observation_id: number | null;
+  content_hash: string | null;
+  attempts: number;
+  confirmations: number;
+  settled_at: string | null;
+  created_at: string;
 }
 
 interface ClaimedDeleteRow {
@@ -95,7 +120,7 @@ function retryDelayMs(attempts: number, baseMs: number, maxMs: number): number {
 
 async function countQueue(
   db: D1Database,
-  table: "vector_outbox" | "vector_delete_queue",
+  table: "vector_outbox" | "vector_delete_queue" | "vector_tombstones",
   scope?: Scope,
 ): Promise<number> {
   const sql = `SELECT COUNT(*) AS n FROM ${table}${scope ? " WHERE scope = ?" : ""}`;
@@ -156,6 +181,337 @@ function failureStatements(
       )
       .bind(retryAt, attempts, message, failIso, row.key, claimToken);
   });
+}
+
+async function rearmTombstones(
+  db: D1Database,
+  vectorIds: string[],
+  nowIso: string,
+): Promise<void> {
+  try {
+    const statements = vectorIds.map((vectorId) =>
+      db
+        .prepare(
+          `UPDATE vector_tombstones
+           SET settled_at = ?, verify_after = ?, confirmations = 0, claim_token = NULL, locked_until = NULL, updated_at = ?
+           WHERE vector_id = ?`,
+        )
+        .bind(nowIso, nowIso, nowIso, vectorId),
+    );
+    if (statements.length > 0) await db.batch(statements);
+  } catch {
+    // Best-effort promptness only: the persistent tombstone still reconciles later.
+  }
+}
+
+function tombstoneFailureStatements(
+  db: D1Database,
+  rows: ClaimedTombstoneRow[],
+  claimToken: string,
+  message: string,
+  failDate: Date,
+  options: { retryBaseMs: number; retryMaxMs: number },
+): D1PreparedStatement[] {
+  const failIso = failDate.toISOString();
+  return rows.map((row) => {
+    const attempts = Number(row.attempts) + 1;
+    const verifyAt = new Date(
+      failDate.getTime() + retryDelayMs(attempts, options.retryBaseMs, options.retryMaxMs),
+    ).toISOString();
+    return db
+      .prepare(
+        `UPDATE vector_tombstones
+         SET claim_token = NULL, locked_until = NULL, attempts = ?, last_error = ?, verify_after = ?, updated_at = ?
+         WHERE vector_id = ? AND claim_token = ?`,
+      )
+      .bind(attempts, message, verifyAt, failIso, row.vector_id, claimToken);
+  });
+}
+
+async function processTombstones(
+  db: D1Database,
+  vectorIndex: VectorIndex,
+  options: Required<
+    Pick<
+      VectorSyncOptions,
+      | "now"
+      | "leaseMs"
+      | "vectorTimeoutMs"
+      | "retryBaseMs"
+      | "retryMaxMs"
+      | "tombstoneLimit"
+      | "tombstoneVerifyMs"
+      | "tombstoneConfirmations"
+      | "tombstoneMaxAgeMs"
+    >
+  > & { scope?: Scope },
+): Promise<{ resolved: number; failed: number }> {
+  const now = options.now();
+  const nowIso = now.toISOString();
+  const claimToken = crypto.randomUUID();
+  const leaseIso = new Date(now.getTime() + options.leaseMs).toISOString();
+  const scopeClause = options.scope ? " AND scope = ?" : "";
+  const claimBindings: unknown[] = [claimToken, leaseIso, nowIso, nowIso];
+  if (options.scope) claimBindings.push(options.scope);
+  claimBindings.push(options.tombstoneLimit);
+
+  const [, selected] = await db.batch([
+    db
+      .prepare(
+        `UPDATE vector_tombstones
+         SET claim_token = ?, locked_until = ?
+         WHERE vector_id IN (
+           SELECT vector_id FROM vector_tombstones
+           WHERE (locked_until IS NULL OR locked_until <= ?) AND verify_after <= ?${scopeClause}
+           ORDER BY vector_id
+           LIMIT ?
+         )`,
+      )
+      .bind(...claimBindings),
+    db
+      .prepare(
+        `SELECT vector_id, scope, observation_id, content_hash, attempts, confirmations, settled_at, created_at
+         FROM vector_tombstones WHERE claim_token = ? ORDER BY vector_id`,
+      )
+      .bind(claimToken),
+  ]);
+
+  const rows = (selected.results ?? []) as ClaimedTombstoneRow[];
+  if (rows.length === 0) return { resolved: 0, failed: 0 };
+
+  const observationIds = [...new Set(rows.map((row) => row.observation_id).filter((id): id is number => typeof id === "number"))];
+  const currentState = new Map<number, { observation_id: number; vector_id: string; content_hash: string }>();
+  const existingObservations = new Set<number>();
+  if (observationIds.length > 0) {
+    for (let offset = 0; offset < observationIds.length; offset += 90) {
+      const chunk = observationIds.slice(offset, offset + 90);
+      const placeholders = chunk.map(() => "?").join(", ");
+      const obsRes = await db
+        .prepare(`SELECT id FROM observations WHERE id IN (${placeholders})`)
+        .bind(...chunk)
+        .all<{ id: number }>();
+      for (const row of obsRes.results ?? []) existingObservations.add(Number(row.id));
+      const stateRes = await db
+        .prepare(`SELECT observation_id, vector_id, content_hash FROM observation_vectors WHERE observation_id IN (${placeholders})`)
+        .bind(...chunk)
+        .all<{ observation_id: number; vector_id: string; content_hash: string }>();
+      for (const row of stateRes.results ?? []) {
+        currentState.set(Number(row.observation_id), row);
+      }
+    }
+  }
+
+  let existingById: Map<string, { id: string; metadata?: Record<string, unknown> }> | null = null;
+  if (typeof vectorIndex.getByIds === "function") {
+    existingById = new Map();
+    try {
+      for (let offset = 0; offset < rows.length; offset += 20) {
+        const chunk = rows.slice(offset, offset + 20).map((row) => row.vector_id);
+        const found = await withTimeout(
+          Promise.resolve(vectorIndex.getByIds(chunk)),
+          options.vectorTimeoutMs,
+          "Vectorize getByIds",
+        );
+        for (const vector of found ?? []) {
+          existingById.set(vector.id, {
+            id: vector.id,
+            metadata: vector.metadata as Record<string, unknown> | undefined,
+          });
+        }
+      }
+    } catch (error) {
+      const message = safeErrorMessage(error, "Vector state verification failed");
+      await db.batch(
+        tombstoneFailureStatements(db, rows, claimToken, message, options.now(), options),
+      );
+      return { resolved: 0, failed: rows.length };
+    }
+  }
+
+  const verifyAt = new Date(now.getTime() + options.tombstoneVerifyMs).toISOString();
+  const toDelete: string[] = [];
+  const deleteSet = new Set<string>();
+  const pendingStatements: D1PreparedStatement[] = [];
+  const deletedRows: { row: ClaimedTombstoneRow; invalidate: boolean }[] = [];
+  let resolvedCount = 0;
+
+  for (const row of rows) {
+    const found = existingById ? existingById.get(row.vector_id) ?? null : null;
+    const state = row.observation_id !== null ? currentState.get(Number(row.observation_id)) : undefined;
+    const stateMatchesVector = Boolean(state) && state!.vector_id === row.vector_id;
+    const createdTime = Date.parse(row.created_at);
+    const ageMs = Number.isFinite(createdTime) ? now.getTime() - createdTime : Number.POSITIVE_INFINITY;
+    const outcomeSettled = row.settled_at !== null || ageMs >= options.tombstoneMaxAgeMs;
+    if (existingById) {
+      if (!found) {
+        const confirmations = Number(row.confirmations) + 1;
+        if (confirmations >= options.tombstoneConfirmations && outcomeSettled) {
+          pendingStatements.push(
+            db
+              .prepare("DELETE FROM vector_tombstones WHERE vector_id = ? AND claim_token = ?")
+              .bind(row.vector_id, claimToken),
+          );
+          resolvedCount++;
+        } else {
+          pendingStatements.push(
+            db
+              .prepare(
+                `UPDATE vector_tombstones
+                 SET confirmations = ?, attempts = attempts + 1, last_error = NULL,
+                     claim_token = NULL, locked_until = NULL, verify_after = ?, updated_at = ?
+                 WHERE vector_id = ? AND claim_token = ?`,
+              )
+              .bind(
+                Math.min(confirmations, options.tombstoneConfirmations),
+                verifyAt,
+                nowIso,
+                row.vector_id,
+                claimToken,
+              ),
+          );
+        }
+        continue;
+      }
+      const metaHash = found.metadata?.contentHash;
+      const matchesCurrentState =
+        Boolean(state) &&
+        state!.vector_id === row.vector_id &&
+        typeof metaHash === "string" &&
+        metaHash === state!.content_hash &&
+        row.observation_id !== null &&
+        existingObservations.has(Number(row.observation_id));
+      if (matchesCurrentState) {
+        if (outcomeSettled) {
+          pendingStatements.push(
+            db
+              .prepare("DELETE FROM vector_tombstones WHERE vector_id = ? AND claim_token = ?")
+              .bind(row.vector_id, claimToken),
+          );
+          resolvedCount++;
+        } else {
+          // The physical vector currently matches D1, but the timed-out
+          // mutation has not settled yet and could still overwrite it later.
+          pendingStatements.push(
+            db
+              .prepare(
+                `UPDATE vector_tombstones
+                 SET confirmations = 0, attempts = attempts + 1, last_error = NULL,
+                     claim_token = NULL, locked_until = NULL, verify_after = ?, updated_at = ?
+                 WHERE vector_id = ? AND claim_token = ?`,
+              )
+              .bind(verifyAt, nowIso, row.vector_id, claimToken),
+          );
+        }
+        continue;
+      }
+      if (!deleteSet.has(row.vector_id)) {
+        deleteSet.add(row.vector_id);
+        toDelete.push(row.vector_id);
+      }
+      deletedRows.push({ row, invalidate: stateMatchesVector });
+    } else {
+      if (!deleteSet.has(row.vector_id)) {
+        deleteSet.add(row.vector_id);
+        toDelete.push(row.vector_id);
+      }
+      deletedRows.push({ row, invalidate: stateMatchesVector });
+    }
+  }
+
+  if (toDelete.length > 0) {
+    try {
+      await withTimeout(
+        Promise.resolve(vectorIndex.deleteByIds(toDelete)),
+        options.vectorTimeoutMs,
+        "Vectorize tombstone delete",
+      );
+    } catch (error) {
+      const message = safeErrorMessage(error, "Vector tombstone delete failed");
+      const failedRows = rows.filter((row) => deleteSet.has(row.vector_id));
+      pendingStatements.push(
+        ...tombstoneFailureStatements(db, failedRows, claimToken, message, options.now(), options),
+      );
+      // Rows resolved before the delete failure still need their state updates.
+      if (pendingStatements.length > 0) await db.batch(pendingStatements);
+      return { resolved: resolvedCount, failed: failedRows.length };
+    }
+  }
+
+  for (const { row, invalidate } of deletedRows) {
+    const observationId = row.observation_id;
+    if (observationId !== null && existingObservations.has(Number(observationId))) {
+      if (invalidate) {
+        pendingStatements.push(
+          db
+            .prepare("DELETE FROM observation_vectors WHERE observation_id = ? AND vector_id = ?")
+            .bind(observationId, row.vector_id),
+        );
+      }
+      pendingStatements.push(
+        db
+          .prepare(
+            `INSERT INTO vector_outbox
+               (observation_id, scope, attempts, last_error, claim_token, locked_until, exhausted_at, created_at, updated_at)
+             SELECT id, scope, 0, NULL, NULL, NULL, NULL, ?, ?
+             FROM observations WHERE id = ?
+             ON CONFLICT(observation_id) DO UPDATE SET
+               scope = excluded.scope,
+               attempts = 0,
+               last_error = NULL,
+               claim_token = NULL,
+               locked_until = NULL,
+               exhausted_at = NULL,
+               updated_at = excluded.updated_at`,
+          )
+          .bind(nowIso, nowIso, observationId),
+      );
+    }
+    if (existingById) {
+      pendingStatements.push(
+        db
+          .prepare(
+            `UPDATE vector_tombstones
+             SET confirmations = 0, attempts = attempts + 1, last_error = NULL,
+                 claim_token = NULL, locked_until = NULL, verify_after = ?, updated_at = ?
+             WHERE vector_id = ? AND claim_token = ?`,
+          )
+          .bind(verifyAt, nowIso, row.vector_id, claimToken),
+      );
+    } else {
+      const confirmations = Number(row.confirmations) + 1;
+      const createdTime = Date.parse(row.created_at);
+      const ageMs = Number.isFinite(createdTime) ? now.getTime() - createdTime : Number.POSITIVE_INFINITY;
+      const outcomeSettled = row.settled_at !== null || ageMs >= options.tombstoneMaxAgeMs;
+      if (confirmations >= options.tombstoneConfirmations && outcomeSettled) {
+        pendingStatements.push(
+          db
+            .prepare("DELETE FROM vector_tombstones WHERE vector_id = ? AND claim_token = ?")
+            .bind(row.vector_id, claimToken),
+        );
+        resolvedCount++;
+      } else {
+        pendingStatements.push(
+          db
+            .prepare(
+              `UPDATE vector_tombstones
+               SET confirmations = ?, attempts = attempts + 1, last_error = NULL,
+                   claim_token = NULL, locked_until = NULL, verify_after = ?, updated_at = ?
+               WHERE vector_id = ? AND claim_token = ?`,
+            )
+            .bind(
+              Math.min(confirmations, options.tombstoneConfirmations),
+              verifyAt,
+              nowIso,
+              row.vector_id,
+              claimToken,
+            ),
+        );
+      }
+    }
+  }
+
+  if (pendingStatements.length > 0) await db.batch(pendingStatements);
+  return { resolved: resolvedCount, failed: 0 };
 }
 
 async function processDeletes(
@@ -233,7 +589,7 @@ async function processUpserts(
   options: Required<
     Pick<
       VectorSyncOptions,
-      "now" | "leaseMs" | "upsertLimit" | "retryBaseMs" | "retryMaxMs" | "vectorTimeoutMs" | "maxAttempts"
+      "now" | "leaseMs" | "upsertLimit" | "retryBaseMs" | "retryMaxMs" | "vectorTimeoutMs" | "maxAttempts" | "tombstoneVerifyMs"
     >
   > & {
     model: string;
@@ -363,6 +719,8 @@ async function processUpserts(
     }
   }
   const uniqueTexts = [...uniqueByHash.values()].map((entry) => entry.text);
+  let upsertPromise: Promise<unknown> | null = null;
+  let upsertUncertain = false;
 
   try {
     const vectors = await embeddingProvider.embed(uniqueTexts);
@@ -396,13 +754,14 @@ async function processUpserts(
     });
 
     try {
-      await withTimeout(
-        Promise.resolve(vectorIndex.upsert(payload)),
-        options.vectorTimeoutMs,
-        "Vectorize upsert",
-      );
+      upsertPromise = Promise.resolve(vectorIndex.upsert(payload));
+      await withTimeout(upsertPromise, options.vectorTimeoutMs, "Vectorize upsert");
     } catch (error) {
-      throw new Error(safeErrorMessage(error, "Vectorize upsert failed"));
+      // Promise.race does not cancel the underlying mutation: Vectorize may
+      // still accept the late upsert after D1 has moved on. The catch path
+      // persists a tombstone for every attempted vector id before returning.
+      upsertUncertain = true;
+      throw new UncertainVectorMutationError(safeErrorMessage(error, "Vectorize upsert failed"));
     }
 
     // After the asynchronous Vectorize upsert is accepted, verify in D1 which
@@ -528,6 +887,47 @@ async function processUpserts(
       failDate,
       options,
     );
+    if (upsertUncertain && error instanceof Error) {
+      // Observe the late promise best-effort: when it settles, re-arm the
+      // durable tombstones so the next sync checks the physical vector state.
+      if (upsertPromise) {
+        const late = upsertPromise;
+        const vectorIds = pending.map((entry) => observationVectorId(entry.item.observationId));
+        const rearm = () => rearmTombstones(db, vectorIds, options.now().toISOString());
+        late.then(rearm, rearm).catch(() => undefined);
+      }
+      const verifyAt = new Date(failDate.getTime() + options.tombstoneVerifyMs).toISOString();
+      for (const entry of pending) {
+        statements.push(
+          db
+            .prepare(
+              `INSERT INTO vector_tombstones
+                 (vector_id, scope, observation_id, content_hash, attempts, confirmations, claim_token, locked_until, last_error, verify_after, created_at, updated_at)
+               VALUES (?, ?, ?, ?, 0, 0, NULL, NULL, ?, ?, ?, ?)
+               ON CONFLICT(vector_id) DO UPDATE SET
+                 scope = excluded.scope,
+                 observation_id = excluded.observation_id,
+                 content_hash = excluded.content_hash,
+                 confirmations = 0,
+                 last_error = excluded.last_error,
+                 claim_token = NULL,
+                 locked_until = NULL,
+                 verify_after = excluded.verify_after,
+                 updated_at = excluded.updated_at`,
+            )
+            .bind(
+              observationVectorId(entry.item.observationId),
+              entry.item.scope,
+              entry.item.observationId,
+              entry.contentHash,
+              message,
+              verifyAt,
+              failDate.toISOString(),
+              failDate.toISOString(),
+            ),
+        );
+      }
+    }
     await db.batch(statements);
     return { indexed: 0, skipped: 0, failed: rows.length };
   }
@@ -550,6 +950,10 @@ export async function processVectorSync(options: VectorSyncOptions): Promise<Syn
   const retryBaseMs = options.retryBaseMs ?? 30_000;
   const retryMaxMs = options.retryMaxMs ?? 15 * 60_000;
   const maxAttempts = clamp(options.maxAttempts ?? 8, 1, 50);
+  const tombstoneLimit = clamp(options.tombstoneLimit ?? 50, 1, 200);
+  const tombstoneVerifyMs = Math.max(0, Math.floor(options.tombstoneVerifyMs ?? 0));
+  const tombstoneConfirmations = clamp(options.tombstoneConfirmations ?? 2, 1, 10);
+  const tombstoneMaxAgeMs = Math.max(0, Math.floor(options.tombstoneMaxAgeMs ?? 15 * 60_000));
   const schemaVersion = options.schemaVersion ?? EMBEDDING_SCHEMA_VERSION;
 
   const enabled = Boolean(options.vectorIndex && options.embeddingProvider);
@@ -560,8 +964,11 @@ export async function processVectorSync(options: VectorSyncOptions): Promise<Syn
     upsertsFailed: 0,
     deletes: 0,
     deletesFailed: 0,
+    tombstonesResolved: 0,
+    tombstonesFailed: 0,
     pendingUpserts: 0,
     pendingDeletes: 0,
+    pendingTombstones: 0,
   };
 
   if (enabled && options.vectorIndex && options.embeddingProvider) {
@@ -592,6 +999,7 @@ export async function processVectorSync(options: VectorSyncOptions): Promise<Syn
       retryMaxMs,
       vectorTimeoutMs,
       maxAttempts,
+      tombstoneVerifyMs,
       model: options.model,
       dimensions: options.dimensions,
       schemaVersion,
@@ -600,10 +1008,26 @@ export async function processVectorSync(options: VectorSyncOptions): Promise<Syn
     summary.upserts = upserts.indexed;
     summary.upsertsSkipped = upserts.skipped;
     summary.upsertsFailed = upserts.failed;
+
+    const tombstones = await processTombstones(options.db, options.vectorIndex, {
+      now,
+      leaseMs,
+      retryBaseMs,
+      retryMaxMs,
+      vectorTimeoutMs,
+      tombstoneLimit,
+      tombstoneVerifyMs,
+      tombstoneConfirmations,
+      tombstoneMaxAgeMs,
+      ...(options.scope ? { scope: options.scope } : {}),
+    });
+    summary.tombstonesResolved = tombstones.resolved;
+    summary.tombstonesFailed = tombstones.failed;
   }
 
   summary.pendingUpserts = await countQueue(options.db, "vector_outbox", options.scope);
   summary.pendingDeletes = await countQueue(options.db, "vector_delete_queue", options.scope);
+  summary.pendingTombstones = await countQueue(options.db, "vector_tombstones", options.scope);
 
   if (enabled) {
     const syncedAt = now().toISOString();

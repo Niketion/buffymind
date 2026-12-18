@@ -63,6 +63,8 @@ export interface VectorIndex {
   query(vector: number[], options: VectorQueryOptions): Promise<{ matches: VectorMatch[] }>;
   upsert(vectors: VectorUpsertVector[]): Promise<unknown>;
   deleteByIds(ids: string[]): Promise<unknown>;
+  /** Optional physical state inspection used by tombstone reconciliation. */
+  getByIds?(ids: string[]): Promise<VectorMatch[]>;
 }
 
 export function observationVectorId(observationId: number): string {

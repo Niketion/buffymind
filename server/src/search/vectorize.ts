@@ -34,5 +34,13 @@ export function createCloudflareVectorIndex(index: VectorizeIndex): VectorIndex 
     async deleteByIds(ids) {
       await index.deleteByIds(ids);
     },
+    async getByIds(ids) {
+      const vectors = await index.getByIds(ids);
+      return (vectors ?? []).map((vector) => ({
+        id: vector.id,
+        score: 1,
+        metadata: vector.metadata as Record<string, unknown> | undefined,
+      }));
+    },
   };
 }

@@ -349,6 +349,28 @@ async function authorize(request: Request, env: Env): Promise<AuthRole | null> {
 export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const { pathname } = new URL(request.url);
+    if (pathname === "/identity") {
+      if (request.method !== "GET") return new Response("Method not allowed", { status: 405 });
+      const identityRole = await authorize(request, env);
+      if (!identityRole) {
+        return new Response(JSON.stringify({ error: "unauthorized" }), {
+          status: 401,
+          headers: { "content-type": "application/json" },
+        });
+      }
+      if (identityRole !== "admin") return new Response("Not found", { status: 404 });
+      return new Response(
+        JSON.stringify({
+          service: "buffymind",
+          environment: env.ENVIRONMENT ?? "production",
+          stagingId: env.STAGING_ID ?? null,
+        }),
+        {
+          status: 200,
+          headers: { "content-type": "application/json", "cache-control": "no-store" },
+        },
+      );
+    }
     if (pathname !== "/mcp") return new Response("Not found", { status: 404 });
     const role = await authorize(request, env);
     if (!role) {
