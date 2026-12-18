@@ -1,29 +1,16 @@
-# 08 — Register the Custom MCP in Freebuff
+# 08: Register the Custom MCP in Freebuff
 
-## Goal
-
-Connect Freebuff to the BuffyMind endpoint as a remote Custom MCP named `personal-memory`.
-
-## Prerequisites
-
-- Deployed Worker (guide 07) with a working `/mcp` URL.
-- `MCP_TOKEN` token from the password manager.
-- Freebuff Desktop or web with the account to use.
+Connect Freebuff to your deployed BuffyMind Worker as a remote Custom MCP named `personal-memory`.
 
 ## Steps
 
-1. Open Freebuff and the MCP server / Connectors settings.
-2. Add a **Custom MCP** of type remote/HTTP.
-3. Set the exact name `personal-memory`.
-4. Set the URL `https://<your-worker>.<your-subdomain>.workers.dev/mcp`.
-5. Add the header `Authorization: Bearer <MCP_TOKEN>` (real value only in the Freebuff UI, never in committed files).
-6. Save and enable the server.
-7. If Freebuff asks to import a JSON configuration, use `freebuff/mcp.example.json` and replace the placeholders.
-8. Check that the server tools include `search_nodes`, `open_nodes`, `create_entities`, `add_observations` and the other BuffyMind tools.
+1. Open Freebuff > Settings > MCP Servers / Connectors and add a remote HTTP Custom MCP.
+2. Set the name to `personal-memory` (exact match required by the skill and Account Instructions).
+3. Set the URL to `https://<your-worker>.<your-subdomain>.workers.dev/mcp`.
+4. Add header `Authorization: Bearer <MCP_TOKEN>` (using the member `MCP_TOKEN`, never `MCP_ADMIN_TOKEN`).
+5. Save and enable the connector.
 
-## Commands
-
-No mandatory command. Example JSON configuration (placeholders, no real secret):
+If Freebuff accepts JSON import, adapt [freebuff/mcp.example.json](../../freebuff/mcp.example.json):
 
 ```json
 {
@@ -39,20 +26,13 @@ No mandatory command. Example JSON configuration (placeholders, no real secret):
 }
 ```
 
-## Expected result
+## Verify
 
-- The server `personal-memory` is listed and enabled in Freebuff.
-- BuffyMind tools are visible through the Freebuff MCP gateway.
-- Requests without a token or with a wrong token are rejected (`401`).
+Confirm that the 12 ordinary BuffyMind tools (`search_memory`, `search_nodes`, `open_nodes`, `read_graph`, `create_entities`, `add_observations`, `create_relations`, `delete_*`, `export_memory`, `import_memory`) appear in Freebuff. `index_status` and `sync_index` should not appear.
 
-## Common errors
+Common mistakes:
+- Missing `/mcp` suffix returns `404`.
+- Wrong or whitespace-padded token returns `401`.
+- Renaming the connector away from `personal-memory` breaks skill/policy discovery.
 
-- Server name different from `personal-memory`: the skill and Account Instructions look for this name.
-- URL without `/mcp`: response `404`.
-- Missing header or wrong token: response `401`.
-- Server registered but disabled: enable it.
-- Token pasted with spaces: remove them.
-
-## Rollback
-
-Remove or disable the Custom MCP `personal-memory` in Freebuff settings. This deletes no data and no Worker, and does not change the skill or Account Instructions.
+To disconnect, disable or delete the `personal-memory` connector in Freebuff. Your Worker and D1 data are unaffected.

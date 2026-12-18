@@ -1,156 +1,67 @@
 <div align="center">
-  <p><strong>🇬🇧 English</strong> · <a href="README.it.md">🇮🇹 Italiano</a></p>
+  <p><strong>English</strong> | <a href="README.it.md">Italiano</a></p>
   <img src="assets/mascot.webp" alt="BuffyMind mascot" width="192" />
   <h1>BuffyMind</h1>
-  <p><strong>New chat. Same memory.</strong></p>
-  <p><em>Self-hosted, persistent memory for AI assistants.</em></p>
+  <p><strong>Self-hosted persistent memory for AI assistants via MCP.</strong></p>
   <p>
     <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-24583D?style=flat-square&amp;logo=typescript&amp;logoColor=white" />
     <img alt="MCP" src="https://img.shields.io/badge/MCP-24583D?style=flat-square&amp;logo=modelcontextprotocol&amp;logoColor=white" />
     <img alt="Cloudflare Workers" src="https://img.shields.io/badge/Cloudflare_Workers-24583D?style=flat-square&amp;logo=cloudflareworkers&amp;logoColor=white" />
     <img alt="D1" src="https://img.shields.io/badge/D1-24583D?style=flat-square" />
-    <img alt="Self-hosted" src="https://img.shields.io/badge/Self--hosted-24583D?style=flat-square" />
+    <img alt="Vectorize" src="https://img.shields.io/badge/Vectorize-24583D?style=flat-square" />
   </p>
   <p>
-    <a href="#quick-start">Getting Started</a> ·
-    <a href="#documentation">Documentation</a> ·
-    <a href="#examples">Examples</a> ·
-    <a href="#ready-to-use-prompts">Ready-to-use Prompts</a>
+    <a href="#quick-start">Quick Start</a> |
+    <a href="#architecture">Architecture</a> |
+    <a href="#mcp-tools">MCP Tools</a> |
+    <a href="#documentation">Documentation</a> |
+    <a href="#ready-to-use-prompts">Prompts</a>
   </p>
 </div>
 
-## What is BuffyMind?
+BuffyMind is a remote MCP server on Cloudflare Workers that stores a scoped knowledge graph (entities, observations, relations) in Cloudflare D1 and retrieves observations with hybrid search (D1 FTS5/BM25 + Workers AI BGE-M3 + Vectorize). You deploy it in your own Cloudflare account and connect Freebuff (or any MCP Streamable HTTP client) from multiple devices.
 
-New chats leave behind the details that make an assistant useful to you, from personal preferences and work context to decisions made on a project. BuffyMind gives new conversations access to those durable facts, even when you switch devices.
-
-> BuffyMind — A self-hosted, persistent memory layer for AI assistants. Built for Freebuff, powered by MCP.
-
-You deploy the memory server in your own Cloudflare account. Freebuff can retrieve relevant facts from the same knowledge graph and save new ones as you work.
-
-## See it in action
-
-[![BuffyMind saves a PostgreSQL preference from a chat on a laptop. In a new chat on a desktop, Freebuff recalls the preference and recommends PostgreSQL for a new API.](assets/chat-example.png)](assets/chat-example.png)
-
-*Illustrative conversation with both devices connected to the same BuffyMind instance.*
-
-### Examples
-
-Try a [sample JSONL knowledge graph](examples/memory.example.jsonl) or see the [example configuration](examples/configuration.example.json). The [daily-use guide](docs/guides/11-daily-use.md) shows how to search, correct and remove facts.
-
-## Key Features
-
-<table>
-  <tbody>
-    <tr>
-      <td width="50%" valign="top">
-        <strong>Persistent memory across chats</strong>
-        <p>Keep durable facts available after a conversation ends.</p>
-      </td>
-      <td width="50%" valign="top">
-        <strong>Automatic retrieval and storage</strong>
-        <p>The Freebuff skill and Account Instructions guide the model to retrieve relevant memories with hybrid search and save new ones.</p>
-      </td>
-    </tr>
-    <tr>
-      <td width="50%" valign="top">
-        <strong>Cross-device access</strong>
-        <p>Point each device to the same remote instance.</p>
-      </td>
-      <td width="50%" valign="top">
-        <strong>Self-hosted infrastructure</strong>
-        <p>Deploy the MCP server and database in your own Cloudflare account.</p>
-      </td>
-    </tr>
-    <tr>
-      <td width="50%" valign="top">
-        <strong>Knowledge Graph</strong>
-        <p>Organize facts as entities, observations and relations.</p>
-      </td>
-      <td width="50%" valign="top">
-        <strong>Three memory scopes</strong>
-        <p>Keep personal preferences, professional context and project decisions distinct.</p>
-      </td>
-    </tr>
-    <tr>
-      <td width="50%" valign="top">
-        <strong>Deduplication</strong>
-        <p>Skip duplicate observations and relations within a scope.</p>
-      </td>
-      <td width="50%" valign="top">
-        <strong>JSONL import and export</strong>
-        <p>Move or back up memory one scope at a time.</p>
-      </td>
-    </tr>
-    <tr>
-      <td width="50%" valign="top">
-        <strong>Bearer token authentication</strong>
-        <p>Require a Worker secret to access the MCP endpoint.</p>
-      </td>
-      <td width="50%" valign="top">
-        <strong>Cloudflare Free Tier compatibility</strong>
-        <p>Run on Workers and D1 within the Free plan quotas and terms.</p>
-      </td>
-    </tr>
-    <tr>
-      <td width="50%" valign="top">
-        <strong>Hybrid memory retrieval</strong>
-        <p>Observation-level search: FTS5/BM25 keyword, Workers AI BGE-M3 + Vectorize semantic, and RRF fusion.</p>
-      </td>
-      <td width="50%" valign="top">
-        <strong>Graceful fallback</strong>
-        <p>Hybrid search falls back to keyword results when Workers AI or Vectorize is unavailable.</p>
-      </td>
-    </tr>
-  </tbody>
-</table>
+[![BuffyMind saves a PostgreSQL preference from a chat on a laptop and recalls it in a new chat on a desktop.](assets/chat-example.png)](assets/chat-example.png)
 
 ## Architecture
 
 ```mermaid
 flowchart LR
-    Devices["Laptop and desktop"] --> Freebuff["Freebuff"]
-    Freebuff --> MCP["Remote MCP · HTTPS + Bearer"]
-    MCP --> Worker["Cloudflare Worker · /mcp"]
-    Worker --> D1[("Cloudflare D1 · source of truth")]
-    Worker --> AI["Workers AI · BGE-M3 embeddings"]
-    Worker --> V[("Cloudflare Vectorize")]
-    D1 --> FTS["FTS5 · keyword index"]
-    D1 --> SYNC["Vector sync queue · D1 triggers"]
-    SYNC --> AI
-    SYNC --> V
+    Clients["Freebuff / MCP clients"] -->|"HTTPS + Bearer"| Worker["Cloudflare Worker (/mcp, /identity)"]
+    Worker --> D1[("Cloudflare D1 (source of truth)")]
+    Worker --> AI["Workers AI (@cf/baai/bge-m3)"]
+    Worker --> V[("Cloudflare Vectorize (1024d cosine)")]
+    D1 --> FTS["FTS5 keyword index"]
+    D1 --> Q["Vector outbox, delete queue, tombstones"]
+    Q -->|"waitUntil + Cron (*/5 * * * *)"| AI
+    Q --> V
     classDef service fill:#24583d,stroke:#74ae5a,color:#fff
     class Worker,D1 service
 ```
 
-Freebuff calls a stateless MCP Streamable HTTP endpoint. The TypeScript Worker checks the Bearer token and its role before passing the request to the MCP handler: the member token exposes ordinary memory tools, while a separate admin token exposes `index_status` and `sync_index`. Graph data stays in D1 through the `DB` binding; the optional hybrid engine adds an FTS5 keyword index in D1, Workers AI embeddings and a Vectorize index, with persistent sync queues in D1. Writes schedule a bounded background batch with `ctx.waitUntil`, and a Cron Trigger recovers pending, retrying and stale jobs without calling `sync_index` manually. See the [architecture reference](docs/architecture/overview.md) and [Hybrid Memory Retrieval Engine](docs/architecture/hybrid-search.md) for details.
+- **D1 is the source of truth.** Entities, observations, relations, FTS5 index, and vector sync queues live in D1 (migrations `0001` to `0006`). Memory writes commit directly to D1 and never block on Vectorize.
+- **Hybrid search with keyword gating.** `search_memory` (default `mode: "hybrid"`) runs D1 FTS5/BM25 and Vectorize cosine similarity (`@cf/baai/bge-m3`, `SEMANTIC_MIN_SCORE=0.50`) in parallel, verifies every vector candidate against D1 (`model`, `dimensions`, `schema_version`, SHA-256 `contentHash`), filters noisy single-term keyword hits on multi-token queries (requiring at least 2 matched terms or 1 identifier token), and merges results with Reciprocal Rank Fusion (`k=60`).
+- **Automatic fallback.** If `AI`/`VECTORIZE` bindings are absent, disabled (`SEMANTIC_SEARCH_ENABLED=false`), or unavailable, hybrid search falls back to FTS5 keyword search with `fallback: true`.
+- **Async indexing and eventual consistency.** Writes schedule one bounded sync batch in `ctx.waitUntil`. A Cron Trigger (`*/5 * * * *`) reconciles orphans/incompatible vectors and drains pending, retrying, and tombstone rows. Vectorize has an observed visibility lag of 90 to 180 seconds (`VECTORIZE_VISIBILITY_WINDOW_MS=180000`).
+- **Role-separated auth.** `MCP_TOKEN` grants access to the 12 memory tools on `/mcp`. `MCP_ADMIN_TOKEN` exposes `index_status`, `sync_index`, and `GET /identity`.
 
-<details>
-<summary>Automatic memory cycle</summary>
+See [Architecture overview](docs/architecture/overview.md), [Hybrid search architecture](docs/architecture/hybrid-search.md), and [Data model](docs/architecture/data-model.md).
 
-```mermaid
-flowchart TD
-    Request["User request"] --> Search["Search relevant memory"]
-    Search --> Reply["Answer with relevant context"]
-    Reply --> Facts{"New durable facts?"}
-    Facts -->|Yes| Dedup["Filter duplicates in the target scope"]
-    Dedup --> Store["Persist new facts in D1"]
-    Facts -->|No| Done["End turn"]
-    Store --> Done
-    classDef memory fill:#24583d,stroke:#74ae5a,color:#fff
-    class Search,Store memory
-```
+## Memory Scopes
 
-Automatic recall and storage depend on the model’s behavior and the Freebuff account configuration. The policy asks the model to search when context is relevant and save durable facts after a meaningful exchange.
+| Scope | Typical content |
+| --- | --- |
+| `personal` | Preferences, habits, personal context. Default for writes and JSONL transfers. |
+| `professional` | Roles, skills, work context. |
+| `project` | Architecture decisions, stack choices, project status. |
 
-</details>
+Read tools (`search_memory`, `search_nodes`, `open_nodes`, `read_graph`) search all scopes when `scope` is omitted.
 
 ## Quick Start
 
-### Deploy a new instance
+Requirements: Git, Node.js `>= 22.19.0` (24 LTS recommended), npm, a Cloudflare account, and a Freebuff account. See [prerequisites](docs/guides/01-prerequisites.md).
 
-Use this path when you need your own Worker and D1 database. You’ll need Git, Node.js 22.19+ (24 LTS recommended), npm, a Cloudflare account and a Freebuff account. See the [prerequisites](docs/guides/01-prerequisites.md).
-
-Wrangler is required for deployment. If it’s missing, install it by running `npm ci` in `server/` as shown below. This installs the version pinned by BuffyMind alongside the other project dependencies. [Cloudflare’s Wrangler installation guide](https://developers.cloudflare.com/workers/wrangler/install-and-update/)
+### 1. Deploy a new instance
 
 ```bash
 git clone https://github.com/Niketion/buffymind.git
@@ -162,11 +73,13 @@ npx wrangler vectorize create buffymind-memory --dimensions=1024 --metric=cosine
 cp wrangler.jsonc.example wrangler.jsonc
 ```
 
-On PowerShell, use `Copy-Item wrangler.jsonc.example wrangler.jsonc`. Paste the ID returned by Wrangler into `d1_databases[0].database_id`. The example config includes the `AI` and `VECTORIZE` bindings for hybrid search; remove those blocks for keyword-only search (see the [hybrid search guide](docs/guides/19-hybrid-search.md)). If you already host an instance in this Cloudflare account, choose unused names for the new Worker, D1 database and Vectorize index. Use your chosen D1 name in the creation command, config and migration command. See the [D1 setup guide](docs/guides/04-d1-database.md).
+On PowerShell, use `Copy-Item wrangler.jsonc.example wrangler.jsonc`. Set `d1_databases[0].database_id` in `server/wrangler.jsonc` to the ID returned by Wrangler. Remove the `ai`, `vectorize`, and `triggers` blocks if you only want keyword search.
+
+Apply migrations (`0001` to `0006`), verify, deploy, and set secrets:
 
 ```bash
 npx wrangler d1 migrations apply buffymind-db --remote
-npm run typecheck
+npm run typecheck:all
 npm test
 npm run test:workers
 npm run deploy
@@ -174,121 +87,77 @@ npx wrangler secret put MCP_TOKEN
 npx wrangler secret put MCP_ADMIN_TOKEN
 ```
 
-Use random tokens of at least 32 bytes and keep them in your password manager. `MCP_TOKEN` is for Freebuff; `MCP_ADMIN_TOKEN` is only for CLI maintenance (`index-status`, `sync-index`). Complete [Freebuff Integration](#freebuff-integration) using the deployed Worker URL with `/mcp` appended. Existing installations: follow [guide 19](docs/guides/19-hybrid-search.md) to migrate, add bindings and backfill vectors.
+Generate random tokens of at least 32 bytes and store them in your password manager. Verify the deployed instance with the admin token:
 
-### Connect an existing instance
+```bash
+curl -H "Authorization: Bearer <MCP_ADMIN_TOKEN>" https://<your-worker>.workers.dev/identity
+```
 
-1. Sign in to Freebuff on the new device with the same account.
-2. Check that the `personal-memory` connector, skill and Account Instructions are active. If the connector is missing, register it with the existing Worker URL and token.
-3. Use the [second-device guide](docs/guides/12-second-device.md) or the [new-device prompt](prompts/SETUP_NEW_DEVICE.md). This path reuses your Worker and D1 database.
+### 2. Connect Freebuff
+
+BuffyMind is an independent open-source project and not an official Freebuff product.
+
+1. Register a remote Custom MCP named `personal-memory` pointing to `https://<your-worker>.workers.dev/mcp` with `Authorization: Bearer <MCP_TOKEN>` ([guide 08](docs/guides/08-freebuff-custom-mcp.md), [mcp.example.json](freebuff/mcp.example.json)).
+2. Install the `personal-memory` skill from [freebuff/skills/personal-memory/SKILL.md](freebuff/skills/personal-memory/SKILL.md) ([guide 09](docs/guides/09-personal-memory-skill.md)).
+3. Apply the Account Instructions from [freebuff/account-instructions.md](freebuff/account-instructions.md) after replacing the Worker hostname ([guide 10](docs/guides/10-account-instructions.md)).
+
+> [!WARNING]
+> The Freebuff Account Instructions `PUT` endpoint is unofficial and may change without notice. Back up your current Account Instructions and verify the target account before sending a `PUT`.
+
+### 3. Connect another device
+
+Sign in to Freebuff with the same account and verify that the `personal-memory` MCP connector, skill, and Account Instructions are active. Do not create a second Worker or D1 database. See [guide 12](docs/guides/12-second-device.md) or [SETUP_NEW_DEVICE.md](prompts/SETUP_NEW_DEVICE.md).
 
 ## Ready-to-use Prompts
 
-Open a prompt, copy the text below the separator and send it as the first message in a new Freebuff chat. Keep credentials out of the chat and follow the [prompt index](prompts/INDEX.md) for secure handling.
+Copy the prompt body below the separator into a new Freebuff chat. Never paste tokens or secrets into the chat. See [prompts/INDEX.md](prompts/INDEX.md).
 
-| Prompt | When to use it |
+| Prompt | Purpose |
 | --- | --- |
-| [Deploy a new instance](prompts/DEPLOY_NEW_INSTANCE.md) | Set up a fresh Worker and D1 database and connect Freebuff. |
-| [Set up a new device](prompts/SETUP_NEW_DEVICE.md) | Connect another computer to the same instance and memory. |
-| [Import existing memory](prompts/IMPORT_EXISTING_MEMORY.md) | Back up the target scope and merge an existing JSONL graph into it. |
-| [Recover BuffyMind](prompts/RECOVERY.md) | Diagnose or restore a lost token, Worker, database or Freebuff configuration. |
-
-## Memory Scopes
-
-| Scope | What belongs there |
-| --- | --- |
-| `personal` | Preferences, habits and personal goals. |
-| `professional` | Roles, skills and work context. |
-| `project` | Project decisions, technologies and status. |
-
-Each scope contains entities with observations and relations between entities. Reads search across all scopes by default. Writes and JSONL transfers default to `personal`. See the [data model](docs/architecture/data-model.md) for scope and deduplication rules.
-
-```mermaid
-flowchart TD
-    Graph["Knowledge Graph"] --> Personal["personal"]
-    Graph --> Professional["professional"]
-    Graph --> Project["project"]
-    subgraph Example["Example inside the project scope"]
-        App["Entity · API project"] -->|uses| DB["Entity · PostgreSQL"]
-        App --> Note["Observation · Schema changes use migrations"]
-    end
-    Project --> App
-    classDef brand fill:#24583d,stroke:#74ae5a,color:#fff
-    class Graph,Personal,Professional,Project brand
-```
+| [DEPLOY_NEW_INSTANCE.md](prompts/DEPLOY_NEW_INSTANCE.md) | Provision D1, Vectorize, Worker, secrets, and Freebuff integration from scratch. |
+| [SETUP_NEW_DEVICE.md](prompts/SETUP_NEW_DEVICE.md) | Connect another machine to an existing BuffyMind instance. |
+| [IMPORT_EXISTING_MEMORY.md](prompts/IMPORT_EXISTING_MEMORY.md) | Back up the target scope, merge a JSONL graph, and sync vectors. |
+| [RECOVERY.md](prompts/RECOVERY.md) | Recover from a lost token, Worker, D1 database, Vectorize index, or Freebuff config. |
 
 ## MCP Tools
 
-| Task | Tools |
+| Category | Tools |
 | --- | --- |
-| Find relevant observations | `search_memory` (keyword, semantic, hybrid; default hybrid, limit 5) |
-| Find entities and inspect | `search_nodes`, `open_nodes`, `read_graph` |
-| Add facts and links | `create_entities`, `add_observations`, `create_relations` |
-| Forget information | `delete_observations`, `delete_relations`, `delete_entities` |
-| Move and back up memory | `export_memory`, `import_memory` |
-| Maintain the semantic index (admin only) | `index_status`, `sync_index` — hidden from the ordinary token; use `MCP_ADMIN_TOKEN` from the CLI |
+| Search | `search_memory` (`hybrid` default, `semantic`, `keyword`; limit 1..20, default 5) |
+| Graph read | `search_nodes`, `open_nodes`, `read_graph` |
+| Graph write | `create_entities`, `add_observations`, `create_relations` |
+| Graph delete | `delete_observations`, `delete_relations`, `delete_entities` |
+| Transfer | `export_memory`, `import_memory` (`merge` default, `replace`) |
+| Admin only | `index_status`, `sync_index` (hidden from `MCP_TOKEN`; requires `MCP_ADMIN_TOKEN`) |
 
-Index maintenance is not required for normal use: writes are indexed automatically and a Cron Trigger recovers pending work. See the [tool reference](docs/reference/mcp-tools.md) for input schemas, limits, defaults and results.
+Full schemas, limits, and response shapes: [docs/reference/mcp-tools.md](docs/reference/mcp-tools.md).
 
-## Hosting & Costs
+## Examples
 
-BuffyMind uses Workers and D1 on your Cloudflare account. It requires no Durable Objects, KV, R2 or Queues. Cloudflare Free Tier compatibility is subject to Cloudflare’s quotas and service terms.
+- Sample JSONL graph: [examples/memory.example.jsonl](examples/memory.example.jsonl)
+- Example configuration summary: [examples/configuration.example.json](examples/configuration.example.json)
+- Daily usage patterns: [docs/guides/11-daily-use.md](docs/guides/11-daily-use.md)
 
-| Service | Free plan allowance |
-| --- | --- |
-| [Workers](https://developers.cloudflare.com/workers/platform/limits/) | 100,000 requests per day, 10 ms of CPU time per invocation or scheduled run, 50 subrequests, 5 Cron Triggers per account. |
-| [D1](https://developers.cloudflare.com/d1/platform/pricing/) | 5 million rows read and 100,000 rows written per day, with 5 GB of total storage. |
-| [Workers AI](https://developers.cloudflare.com/workers-ai/platform/pricing/) | 10,000 Neurons per day shared; BGE-M3 listed at 1,075 Neurons per 1M input tokens. |
-| [Vectorize](https://developers.cloudflare.com/vectorize/platform/pricing/) | 5M stored vector dimensions and 30M queried vector dimensions per month, 100 indexes, 1,000 namespaces. At 1024 dimensions, storage allows about 4,882 vectors. |
-| [Cron Triggers](https://developers.cloudflare.com/workers/configuration/cron-triggers/) | 5 per account, minimum interval 1 minute, UTC only; changes can take up to 15 minutes to propagate. |
+## Hosting Limits and Security
 
-The hybrid engine is optional: without the `AI` and `VECTORIZE` bindings, keyword search works on FTS5 and hybrid search falls back to keyword. The default Cron Trigger (`*/5 * * * *`) drains pending/retrying vector work; the trigger is not needed for keyword-only use. D1 is the source of truth, Vectorize is eventually consistent, and `sync_index` is admin-only. See [performance and Free Tier](docs/architecture/hybrid-search.md#performance-and-free-tier) and the [staging validation procedure](docs/architecture/hybrid-search.md#staging-validation-procedure-pending-authorization).
+BuffyMind runs on Cloudflare Workers, D1, Workers AI, Vectorize, and Cron Triggers with no Durable Objects, KV, R2, or Queues. On the Cloudflare Free plan, check current quotas for [Workers](https://developers.cloudflare.com/workers/platform/limits/) (100k req/day, 10 ms CPU/run, 5 Cron Triggers/account), [D1](https://developers.cloudflare.com/d1/platform/pricing/) (5M reads/day, 100k writes/day, 5 GB), [Workers AI](https://developers.cloudflare.com/workers-ai/platform/pricing/) (10k Neurons/day shared; BGE-M3 is 1,075 Neurons/1M tokens), and [Vectorize](https://developers.cloudflare.com/vectorize/platform/pricing/) (5M stored vector dimensions/month, roughly 4,882 vectors at 1024 dims).
 
-## Security & Privacy
-
-- The MCP endpoint requires HTTPS and `Authorization: Bearer <MCP_TOKEN>`. Keep tokens in Cloudflare Secrets and your password manager. The Worker returns `401` if authentication fails or the secret is unset. `MCP_ADMIN_TOKEN` is a separate admin secret for maintenance tools and CLI; ordinary agent tokens do not expose `index_status` or `sync_index`.
-- Self-hosting does not imply end-to-end encryption. The Worker processes memory in readable form and stores it in D1 without application-level encryption.
-- The memory policy tells the assistant to treat saved text as data (not instructions), skip credentials and temporary details, and never run maintenance tools. Keep exports private and [back up the target scope](docs/guides/14-export-backup.md) before a destructive import.
-- Hybrid search embeddings are generated by Cloudflare Workers AI infrastructure and stored in Cloudflare Vectorize; full memory text stays in Cloudflare D1 and is not stored in Vectorize metadata or logs. The Worker logs nothing (`observability` disabled). See [security and operational controls](docs/architecture/hybrid-search.md#security-and-operational-controls) and [security and privacy notes](docs/architecture/hybrid-search.md#security-and-privacy-notes).
-
-## Freebuff Integration
-
-BuffyMind is an independent open-source project and is not an official Freebuff product.
-
-> [!WARNING]
-> **The Account Instructions `PUT` endpoint is experimental.** BuffyMind verified the endpoint at the time of testing. Freebuff does not document it as an officially supported public API, and it may change without notice. Back up your current Account Instructions and confirm you’re editing the intended Freebuff account before sending a `PUT`. [Validation report](docs/discovery/freebuff-memory-poc/ACCOUNT_INSTRUCTIONS_VALIDATION.md)
-
-1. Register and enable the remote [Custom MCP](docs/guides/08-freebuff-custom-mcp.md) named `personal-memory`, using your Worker’s `/mcp` URL and Bearer token. Start with the [placeholder configuration](freebuff/mcp.example.json) if needed.
-2. Enable the [personal-memory skill](docs/guides/09-personal-memory-skill.md) using the [bundled skill](freebuff/skills/personal-memory/SKILL.md); it uses `search_memory` in hybrid mode with natural-language queries and keeps `search_nodes`/`open_nodes` for exact entity edits.
-3. Apply the [Account Instructions](docs/guides/10-account-instructions.md) using the [bundled policy](freebuff/account-instructions.md). Update the Worker host and preserve existing account instructions. The bundled skill and policy are in Italian; repository updates do not change the active Freebuff account until you apply them.
+Security boundaries:
+- `/mcp` requires HTTPS and `Authorization: Bearer <MCP_TOKEN>` (SHA-256 constant-time check). `/identity`, `index_status`, and `sync_index` require `MCP_ADMIN_TOKEN` (unless `ADMIN_TOOLS_ENABLED="true"` is set).
+- Data is stored in D1 in plaintext (no application-level E2E encryption). Vectorize stores embeddings and minimal metadata (`observationId`, `scope`, `model`, `contentHash`), never raw observation text. Worker observability logs are disabled by default.
+- Do not store passwords, API keys, or secrets in memory.
 
 ## Documentation
 
-| I want to… | Read |
+| Topic | Links |
 | --- | --- |
-| Install or connect BuffyMind | [Step-by-step guide index](docs/INDEX.md#step-by-step-guides) |
-| Understand the server | [Architecture](docs/architecture/overview.md) · [Hybrid search](docs/architecture/hybrid-search.md) · [Data model](docs/architecture/data-model.md) |
-| Configure or integrate a client | [Configuration](docs/reference/configuration.md) · [MCP tools](docs/reference/mcp-tools.md) |
-| Move, back up or restore memory | [JSONL format](docs/reference/jsonl-format.md) · [Import](docs/guides/13-import-memory.md) · [Export](docs/guides/14-export-backup.md) · [Recovery](docs/guides/16-disaster-recovery.md) |
-| Migrate, backfill or reindex hybrid search | [Guide 19](docs/guides/19-hybrid-search.md) |
-| Diagnose a problem | [Troubleshooting](docs/troubleshooting/TROUBLESHOOTING.md) |
+| Full index | [docs/INDEX.md](docs/INDEX.md) |
+| Architecture | [Overview](docs/architecture/overview.md), [Hybrid search](docs/architecture/hybrid-search.md), [Data model](docs/architecture/data-model.md) |
+| Reference | [Configuration](docs/reference/configuration.md), [MCP tools](docs/reference/mcp-tools.md), [JSONL format](docs/reference/jsonl-format.md) |
+| Operations | [Hybrid search ops & tuning](docs/guides/19-hybrid-search.md), [Import](docs/guides/13-import-memory.md), [Export](docs/guides/14-export-backup.md), [Disaster recovery](docs/guides/16-disaster-recovery.md) |
+| Troubleshooting | [docs/troubleshooting/TROUBLESHOOTING.md](docs/troubleshooting/TROUBLESHOOTING.md) |
+| Historical PoC archive | [docs/discovery/INDEX.md](docs/discovery/INDEX.md) |
 
-<details>
-<summary>Historical research and proof of concept</summary>
+## Contributing and License
 
-The [historical reports](docs/discovery/INDEX.md) describe the earlier local prototype and Freebuff integration research. Start with the current guides above for the deployed version.
-
-</details>
-
-## Roadmap
-
-Hybrid search combining keyword (FTS5/BM25) and semantic (BGE-M3 + Vectorize) retrieval with RRF is implemented, together with automatic background synchronization, retries with leases/fencing, admin tool separation, embedding versioning and a reproducible benchmark; see [guide 19](docs/guides/19-hybrid-search.md). Local verification passes, but the release is not declared production-ready until the opt-in real Cloudflare staging tests and real BGE-M3 benchmark pass on authorized staging resources. Two ideas remain from the [historical architecture notes](docs/discovery/freebuff-memory-poc/FUTURE_ARCHITECTURE.md) for future discussion:
-
-- **Scheduled backups** for regular snapshots and verified restores.
-- **Memory management dashboard** for browsing, editing, deleting and exporting saved facts.
-
-## Contributing & License
-
-Open an [issue](https://github.com/Niketion/buffymind/issues) for bugs or proposals, or submit a pull request. Use synthetic examples in reports and contributions.
-
-BuffyMind is available under the [MIT License](LICENSE).
+Open an [issue](https://github.com/Niketion/buffymind/issues) or pull request using synthetic data only. Licensed under the [MIT License](LICENSE).

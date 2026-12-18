@@ -1,24 +1,8 @@
-# 03 — Authenticate Wrangler
+# 03: Authenticate Wrangler
 
-## Goal
+Connect Wrangler to your Cloudflare account without storing credentials in the repository.
 
-Connect Wrangler to the Cloudflare account without saving credentials in the repository.
-
-## Prerequisites
-
-- Cloudflare account (guide 02).
-- Cloned project with the `server/` folder.
-- Node.js and npm installed.
-
-## Steps
-
-1. Open a terminal in the `server/` folder of the repository.
-2. Install dependencies if not done yet.
-3. Start the interactive browser login.
-4. Check the authenticated account.
-5. Do not save login tokens or output in project files.
-
-## Commands
+## Interactive login
 
 ```bash
 cd server
@@ -27,28 +11,23 @@ npx wrangler login
 npx wrangler whoami
 ```
 
-Alternative for automated environments: create a Cloudflare API token with minimal permissions (Workers Scripts and D1) and pass it as a session environment variable. Do not write it to committed files.
+`npx wrangler whoami` should print your account name and email.
+
+## Headless / CI alternative
+
+Create a Cloudflare API token scoped to Workers Scripts, D1, and Vectorize, and export it only in your shell session:
 
 ```bash
 export CLOUDFLARE_API_TOKEN="<api-token>"
 npx wrangler whoami
 ```
 
-## Expected result
+Never write API tokens into repository files.
 
-- The browser asks to authorize Wrangler and shows a confirmation page.
-- `npx wrangler whoami` shows the correct account and email.
-
-## Common errors
-
-- No browser available: use the API token with `CLOUDFLARE_API_TOKEN`.
-- `Authentication error`: repeat `npx wrangler login` or check token permissions.
-- Network or corporate proxy issue: configure the proxy or use another network.
-
-## Rollback
+## Sign out
 
 ```bash
 npx wrangler logout
 ```
 
-For an API token, revoke it in the Cloudflare dashboard. Logout deletes neither the Worker nor the database.
+Logging out does not delete any deployed Worker, D1 database, or Vectorize index.

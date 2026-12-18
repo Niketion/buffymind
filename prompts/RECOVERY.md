@@ -1,34 +1,45 @@
-# Prompt — Restore BuffyMind after a failure
+# Prompt: Recover BuffyMind
 
-Copy this prompt into a new Freebuff session to recover an existing BuffyMind setup.
+Copy everything below the separator into a new Freebuff chat to diagnose and recover an existing BuffyMind instance.
 
 ---
 
-You are helping the user recover BuffyMind after a failure. Use the repository `https://github.com/Niketion/buffymind` as the source of truth. Do not repeat discovery, PoC, reverse engineering or benchmarks. Diagnose first, then change only the minimum needed.
+Diagnose and recover a broken BuffyMind v1.1.0 setup using `https://github.com/Niketion/buffymind` as the source of truth. Diagnose first, then change only what is broken. Do not repeat discovery, PoC work, or benchmarks.
 
-Read:
-
+Read first:
 - `README.md`
 - `docs/guides/16-disaster-recovery.md`
-- `docs/guides/17-troubleshooting.md`
+- `docs/guides/19-hybrid-search.md`
 - `docs/reference/configuration.md`
 - `docs/troubleshooting/TROUBLESHOOTING.md`
 - `prompts/SETUP_NEW_DEVICE.md`
 
-Ask the user which problem occurred (if not already clear):
+Identify which failure applies (ask the user if unclear):
 
-1. **Lost or compromised MCP token**: rotate `MCP_TOKEN` in Cloudflare (`npx wrangler secret put MCP_TOKEN`), update the Bearer header of Custom MCP `personal-memory` in Freebuff, update local script environment variables. Do not print the token.
-2. **Worker missing or misconfigured**: recreate `server/wrangler.jsonc` from `wrangler.jsonc.example` with the existing database name and ID. Run `npm ci`, `npm run typecheck` and `npm run deploy` from `server/`. Set `MCP_TOKEN` after deployment if the secret is missing.
-3. **D1 database lost**: create a replacement database, set its name and ID in the Worker configuration and apply migrations with `npx wrangler d1 migrations apply <database-name> --remote`. Deploy the Worker, verify its secret and connector, then merge the latest per-scope backups following guide 13.
-4. **Freebuff configuration lost**: restore the remote Custom MCP `personal-memory`, enable the bundled skill and restore the BuffyMind Account Instructions block. Guide 10 describes the experimental PUT integration. Preserve other instructions, skills and integrations.
-5. **Skill or instructions not loaded**: check skill `enabled` state, description, instructions, and Account Instructions presence. Fix only missing items.
+1. **Lost or compromised `MCP_TOKEN` or `MCP_ADMIN_TOKEN`.**
+   - Rotate the affected secret via `npx wrangler secret put MCP_TOKEN` and/or `npx wrangler secret put MCP_ADMIN_TOKEN` from `server/`.
+   - Update the `Authorization: Bearer` header in the Freebuff `personal-memory` connector (for `MCP_TOKEN`) and any local CLI env vars. Never print tokens.
+   - Verify with `GET https://<worker-host>/identity` using `MCP_ADMIN_TOKEN`.
+2. **Worker missing or misconfigured.**
+   - Recreate `server/wrangler.jsonc` from `server/wrangler.jsonc.example` pointing to the existing D1 `database_id` and Vectorize `index_name`.
+   - Run `npm ci`, `npm run typecheck:all`, and `npm run deploy` from `server/`.
+   - Re-set `MCP_TOKEN` and `MCP_ADMIN_TOKEN` if missing, then verify `GET /identity`.
+3. **D1 database lost.**
+   - Create a replacement D1 database (`npx wrangler d1 create <database-name>`), update `server/wrangler.jsonc`, and apply all migrations (`0001` through `0006`) with `npx wrangler d1 migrations apply <database-name> --remote`.
+   - Deploy the Worker, verify secrets and `GET /identity`, then restore each scope (`personal`, `professional`, `project`) from JSONL backups using `mode: "merge"` (guide 13).
+   - Drain pending vector upserts via admin CLI (`node scripts/buffymind.mjs sync-index --limit 20`) and check `index-status` (allow 90 to 180 seconds for Vectorize visibility).
+4. **Vectorize index lost, corrupted, or stuck (`degraded` / exhausted retries).**
+   - D1 still holds all memory data. If the Vectorize index was deleted, recreate it (`npx wrangler vectorize create <index-name> --dimensions=1024 --metric=cosine`) and redeploy if the name changed.
+   - From an admin shell (`BUFFYMIND_URL` + `BUFFYMIND_MCP_ADMIN_TOKEN`), run `node scripts/buffymind.mjs index-status`.
+   - For exhausted rows after a transient outage, run `node scripts/buffymind.mjs sync-index --retry-exhausted --limit 20`.
+   - After recreating the Vectorize index or changing the embedding model, run `node scripts/buffymind.mjs sync-index --rebuild --limit 20` once (subject to the 10-minute `REBUILD_COOLDOWN_MS` cooldown), then repeat `sync-index --limit 20` until `pendingUpserts` is `0`.
+5. **Freebuff configuration lost or skill not loaded.**
+   - Restore the remote Custom MCP `personal-memory`, enable the `personal-memory` skill from `freebuff/skills/personal-memory/SKILL.md`, and restore the BuffyMind Account Instructions block from `freebuff/account-instructions.md`. Preserve all unrelated instructions, skills, and connectors.
 
 Rules:
-
-- Back up current data (export all scopes) before any import or destructive operation, when the server is reachable.
-- Never use `replace` unless restoring an export into the same scope and the user confirms; prefer `merge`.
-- Never write tokens, secrets, real memory files or backups into the repository.
-- Never delete other Workers, D1 databases, skills, integrations or account instructions.
-- Do not use `personal-memory-poc` or local memory servers. Only the BuffyMind server `personal-memory`.
-- Do not run benchmarks or repeated smoke tests. Use read-only checks where possible.
-- At the end, report what failed, what you checked, what you changed, what data was restored, and what still needs manual action. Do not print secrets or memory contents.
+- If the server is reachable, export all three scopes before any destructive action or import.
+- Prefer `mode: "merge"`; use `mode: "replace"` only with a fresh backup and explicit confirmation.
+- Never commit secrets, `wrangler.jsonc` with real IDs, memory exports, or backups.
+- Never touch unrelated Workers, D1 databases, Vectorize indexes, skills, or Account Instructions.
+- Use only the `personal-memory` MCP server (never `personal-memory-poc` or local memory servers).
+- Report: root cause, checks performed, changes made, restored data summary, `index-status` state, and any remaining manual steps. Never print secrets or memory contents.

@@ -1,52 +1,43 @@
-# JSONL format
+# JSONL Format Reference
 
-BuffyMind imports and exports the JSON Lines format used by `@modelcontextprotocol/server-memory`: one JSON record per line, no header and no `scope` field.
+BuffyMind imports and exports JSON Lines compatible with `@modelcontextprotocol/server-memory`: one JSON object per line, no header, and no `scope` field.
 
-## Entity
+## Entity Record
 
 ```json
 {"type":"entity","name":"User profile","entityType":"person","observations":["Backend developer (example).","Prefers short answers in English (example)."]}
 ```
 
-Fields:
-
 - `type`: `"entity"`
-- `name`: non-empty string, entity name
-- `entityType`: string; an empty value becomes `"entity"`
-- `observations`: array of strings; empty observations are ignored
+- `name`: non-empty string (max 200 chars)
+- `entityType`: string (max 100 chars; empty defaults to `"entity"`)
+- `observations`: array of strings (each max 8,000 chars; empty strings are ignored)
 
-## Relation
+## Relation Record
 
 ```json
 {"type":"relation","from":"User profile","to":"PostgreSQL","relationType":"uses"}
 ```
 
-Fields:
-
 - `type`: `"relation"`
 - `from`, `to`, `relationType`: non-empty strings
 
-## Full example
-
-Example file: `examples/memory.example.jsonl`.
+## Example (`examples/memory.example.jsonl`)
 
 ```jsonl
-{"type":"entity","name":"User profile","entityType":"person","observations":["Backend developer (example)."]}
+{"type":"entity","name":"User profile","entityType":"person","observations":["Backend developer (example).","Prefers short answers in English (example)."]}
 {"type":"entity","name":"PostgreSQL","entityType":"technology","observations":["Relational database used in the example project."]}
 {"type":"relation","from":"User profile","to":"PostgreSQL","relationType":"uses"}
 ```
 
-## Import rules
+## Import Rules
 
-- Empty lines are ignored.
-- A non-JSON line, an unknown type or a record with missing required fields increases `skippedLines`.
-- Entities with the same name in one file are merged; duplicate observations are removed.
-- `mode: "merge"` (default): updates `entityType` when the entity exists, adds missing observations, ignores duplicates. Relations are inserted only when both entities exist in the scope after import.
-- `mode: "replace"`: first deletes relations, observations and entities of the scope, then imports. Other scopes are untouched.
-- Orphan observations are not created: observations always belong to an entity.
+- Max payload per `import_memory` call: 1,000,000 characters.
+- Empty lines are ignored. Invalid JSON, unknown `type`, or missing required fields increment `skippedLines`.
+- Duplicate entities in the same file are merged; duplicate observations are deduplicated.
+- `mode: "merge"` (default): updates `entity_type` for existing entities (which automatically triggers vector re-embedding via migration `0006` if `entity_type` changed), inserts missing observations with `INSERT OR IGNORE`, and inserts relations only when both endpoints exist in the scope.
+- `mode: "replace"`: deletes all relations, observations, and entities in the target scope first, then imports. Other scopes are untouched.
 
-## Export
+## Export Rules
 
-`export_memory` outputs all entities first (with an `observations` array, even when empty) and then all relations, one per line. The `scope` field is not included: the scope is the tool parameter or the `scripts/buffymind.mjs export <scope>` command argument.
-
-Export is idempotent: importing it again with `merge` creates no duplicates.
+`export_memory` outputs all entities first (always including `"observations": [...]`), followed by all relations. Because `scope` is passed as a tool/CLI parameter rather than embedded in the file, exporting and re-importing the same file with `mode: "merge"` is idempotent.

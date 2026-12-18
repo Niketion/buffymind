@@ -1,35 +1,35 @@
-# Ready-to-use prompts
+# Operational Prompts
 
-Copy one prompt into a new Freebuff chat. Each prompt is self-contained: it tells the agent what to read, what to check, what to change and what not to touch. No prior chat context is needed.
+Copy one prompt into a new Freebuff chat. Each prompt is self-contained and states what to read, check, change, and leave untouched.
 
-## How to use a prompt
+## How to use
 
-1. Open the file for your task from the table below.
-2. Copy the text after the `---` line.
-3. Replace any placeholder in angle brackets, if present.
-4. Send it as the first message of a new Freebuff conversation on the target computer.
-5. Never paste tokens, passwords or API keys into the chat. The prompt asks for them through secure methods.
+1. Open the file for your task.
+2. Copy everything below the `---` separator.
+3. Replace any `<placeholder>` values if present.
+4. Send it as the first message in a new Freebuff chat on the target machine.
+5. Never paste tokens, passwords, or API keys into the chat.
 
-## Choose the right prompt
+## Prompt selection
 
-| Prompt | Use it when | What it does | Does it create Cloudflare resources? | Related guides |
-|---|---|---|---|---|
-| [Set up a new device](SETUP_NEW_DEVICE.md) | You have a new computer and want to use the **existing** BuffyMind instance | Checks the account, registers the existing Custom MCP if missing, enables/fixes the `personal-memory` skill and Account Instructions, preserves everything else | No | 08, 09, 10, 12 |
-| [Deploy a new instance](DEPLOY_NEW_INSTANCE.md) | You want a **separate** BuffyMind infrastructure from scratch | Creates Worker and D1 database, applies migrations, sets `MCP_TOKEN` as a secret, deploys, configures Freebuff | Yes, new Worker and D1 database | 01–10 |
-| [Import existing memory](IMPORT_EXISTING_MEMORY.md) | You have a JSONL knowledge graph to load into BuffyMind | Validates the file, exports a backup of the target scope, imports with `merge` (never `replace` unless confirmed), reports skipped lines | No | 13, 14 |
-| [Recover BuffyMind](RECOVERY.md) | Token lost, Worker or D1 missing, Freebuff configuration lost, or skill not loaded | Diagnoses the failure and repairs only the missing piece; restores data from per-scope backups when needed | Only if the Worker or D1 must be recreated | 16, 17 |
+| Prompt | Use when | Creates Cloudflare resources? | Related docs |
+| --- | --- | --- | --- |
+| [SETUP_NEW_DEVICE.md](SETUP_NEW_DEVICE.md) | Connecting another machine to an existing BuffyMind instance | No | Guides 08, 09, 10, 12 |
+| [DEPLOY_NEW_INSTANCE.md](DEPLOY_NEW_INSTANCE.md) | Provisioning a new, separate Worker, D1 database, and Vectorize index | Yes | Guides 01 to 10, 19 |
+| [IMPORT_EXISTING_MEMORY.md](IMPORT_EXISTING_MEMORY.md) | Loading a JSONL knowledge graph into an existing scope | No | Guides 13, 14, 19 |
+| [RECOVERY.md](RECOVERY.md) | Recovering from a lost token, Worker, D1 database, Vectorize index, or Freebuff config | Only if Worker, D1, or Vectorize must be recreated | Guide 16, Troubleshooting |
 
-## Safety rules common to all prompts
+## Shared safety rules
 
 - Use only the BuffyMind MCP server `personal-memory`. Do not use `personal-memory-poc` or local memory servers.
-- Do not repeat discovery, PoC, reverse engineering or benchmarks.
-- Do not print, save or commit secrets, tokens, real memory files or backups.
-- Preserve other skills, instructions, integrations and Cloudflare resources.
-- Prefer `import_memory` mode `merge`. Never use `replace` without explicit confirmation and a fresh backup.
+- Do not repeat discovery, PoC, reverse engineering, or benchmarks.
+- Never print, save, or commit secrets, tokens, `wrangler.jsonc` with real IDs, real memory exports, or backups.
+- Preserve unrelated skills, Account Instructions, MCP connectors, and Cloudflare resources.
+- Default to `import_memory` with `mode: "merge"`. Never run `mode: "replace"` without a fresh backup and explicit user confirmation.
 
-## Related files
+## Related documentation
 
 - [Documentation index](../docs/INDEX.md)
-- [Architecture](../docs/architecture/overview.md)
+- [Architecture overview](../docs/architecture/overview.md)
 - [Configuration reference](../docs/reference/configuration.md)
 - [Troubleshooting](../docs/troubleshooting/TROUBLESHOOTING.md)

@@ -1,60 +1,30 @@
-# 14 — Export and backup
+# 14: Export and Backup
 
-## Goal
+Export each BuffyMind scope (`personal`, `professional`, `project`) to its own JSONL file. Because `@modelcontextprotocol/server-memory` JSONL has no `scope` field, keeping one file per scope guarantees clean restores.
 
-Export BuffyMind memory in JSONL format and keep regular backups.
-
-## Prerequisites
-
-- BuffyMind Worker active and token available.
-- Node.js 22.19+ for the CLI script and tests.
-
-## Steps
-
-1. Set `BUFFYMIND_MCP_URL` and `BUFFYMIND_MCP_TOKEN` for the current session only.
-2. Export each scope separately: `personal`, `professional`, `project`. The format has no scope field, so one file per scope is the safest backup.
-3. Store backup files outside the repository in a private folder. They contain personal data and must never be committed.
-4. Run exports regularly (for example before updates, imports or cleanup).
-5. Verify the file contains one JSON object per line.
-6. To restore, use guide 13 with `merge` (safer) or `replace`.
-
-## Commands
+## Export via CLI
 
 ```bash
-export BUFFYMIND_MCP_URL="https://<worker>/mcp"
-export BUFFYMIND_MCP_TOKEN="<token>"
+export BUFFYMIND_MCP_URL="https://<worker-host>/mcp"
+export BUFFYMIND_MCP_TOKEN="<MCP_TOKEN>"
 
+# Export all three scopes into backups/backup-<scope>.jsonl
 node scripts/buffymind.mjs export-all backups/
-# or one file at a time:
-node scripts/buffymind.mjs export personal backup-personal.jsonl
-node scripts/buffymind.mjs export professional backup-professional.jsonl
-node scripts/buffymind.mjs export project backup-project.jsonl
 
-wc -l backups/backup-personal.jsonl
+# Or export a single scope
+node scripts/buffymind.mjs export personal backup-personal.jsonl
 ```
 
-`export-all <directory>` writes `backup-personal.jsonl`, `backup-professional.jsonl` and `backup-project.jsonl`. FTS5, vector state and queues are derived indexes and are not exported: they are rebuilt from D1/JSONL after restore (guide 16).
+Store backups outside the repository in a private directory. Never commit real memory exports.
 
-Through the MCP tool `export_memory`:
+## Export via MCP tool
 
 ```json
 { "scope": "personal" }
 ```
 
-The output text is the JSONL content.
+`export_memory` returns the JSONL string (empty if the scope has no entities).
 
-## Expected result
+## What is exported
 
-- Each command reports the number of exported lines.
-- Files contain entities and relations in JSONL format, with no scope field.
-- No token appears in the exported files.
-
-## Common errors
-
-- Empty file: the scope is empty, or the scope name is wrong.
-- `404` or `401`: wrong URL or token.
-- Backup saved inside the repository: move it to a private folder; `.gitignore` excludes `*.jsonl` except the example, but manual care is still required.
-
-## Rollback
-
-Exports are read-only and do not change memory. Delete a local backup file to remove it. To undo an import, use the backup from before the import with guide 13.
+Only the authoritative graph (`entities`, `observations`, `relations`) is exported. Derived indexes (`observations_fts`, `observation_vectors`, Vectorize vectors, sync queues) are rebuilt automatically when restoring into D1 ([Guide 16](16-disaster-recovery.md)). Note that raw Cloudflare D1 SQL export fails on databases containing FTS5 virtual tables, so JSONL export is the primary portable backup format.

@@ -1,42 +1,49 @@
-# Prompt — Deploy a new BuffyMind instance from scratch
+# Prompt: Deploy a New BuffyMind Instance
 
-Copy this prompt into a new Freebuff session to create a **new, independent** BuffyMind instance (new Cloudflare Worker, new D1 database and optional Vectorize index). Use it only when you want a separate instance, not when connecting a device to an existing one.
+Copy everything below the separator into a new Freebuff chat to provision a new, independent BuffyMind instance (Cloudflare Worker, D1 database, and optional Vectorize index). Do not use this prompt to connect another device to an existing instance; use [SETUP_NEW_DEVICE.md](SETUP_NEW_DEVICE.md) instead.
 
 ---
 
-You are deploying a new BuffyMind instance from the repository `https://github.com/Niketion/buffymind` on Cloudflare's free plan. Use the repository documentation as the source of truth and do not redo discovery or PoC work.
+Deploy a new BuffyMind v1.1.0 instance from `https://github.com/Niketion/buffymind` on the Cloudflare Free plan. Treat the repository code and docs as the source of truth. Do not repeat discovery or PoC work.
 
-First read:
-
+Read first:
 - `README.md`
+- `server/wrangler.jsonc.example`
 - `docs/guides/01-prerequisites.md` through `docs/guides/10-account-instructions.md`
 - `docs/guides/19-hybrid-search.md`
-- `docs/architecture/overview.md`
-- `docs/architecture/data-model.md`
-- `docs/architecture/hybrid-search.md`
 - `docs/reference/configuration.md`
 - `docs/reference/mcp-tools.md`
 - `docs/troubleshooting/TROUBLESHOOTING.md`
 
-Then perform these steps, asking the user only for missing information:
+Execute in order, asking the user only for missing values:
 
-1. Check prerequisites: Node.js 22.19+ (24 LTS recommended), npm and Git. Run `npm ci` from `server/` to install project dependencies, including the pinned version of Wrangler. Do not install system software without user consent.
-2. Check whether the user is already authenticated with Wrangler (`npx wrangler whoami`). If not, guide the user through `npx wrangler login` or ask for a secure API token in the session environment (`CLOUDFLARE_API_TOKEN`). Never write the token to repository files.
-3. From `server/`, run `npm run typecheck`, `npm test` and `npm run test:workers`.
-4. Confirm the target Cloudflare account and choose unused Worker, D1 and Vectorize names. Create the new D1 database with `npx wrangler d1 create <database-name>`. Copy `wrangler.jsonc.example` to `wrangler.jsonc` and set the Worker name, D1 database name and new `database_id`. For semantic search (default in the example), also create the Vectorize index with `npx wrangler vectorize create <index-name> --dimensions=1024 --metric=cosine` and keep the `AI` and `VECTORIZE` bindings. If the user wants keyword-only, remove those bindings and skip Vectorize. Keep `wrangler.jsonc` out of Git.
-5. Apply migrations to the new database with `npx wrangler d1 migrations apply <database-name> --remote` (files `0001_init.sql`, `0002_hybrid_search.sql` and `0003_hardening.sql`).
-6. Deploy with `npm run deploy` and record the `workers.dev` URL.
-7. Set `MCP_TOKEN` on the new Worker with `npx wrangler secret put MCP_TOKEN` (ordinary memory tools, used by Freebuff) and a separate `MCP_ADMIN_TOKEN` with `npx wrangler secret put MCP_ADMIN_TOKEN` (administrative CLI tools only). Use random tokens of at least 32 bytes and enter them through the local secret prompt. Store them privately in a password manager.
-8. Configure Freebuff:
-   - add a remote Custom MCP named `personal-memory` with URL `https://<worker>/mcp` and header `Authorization: Bearer <MCP_TOKEN>`;
-   - create/enable the account skill `personal-memory` from `freebuff/skills/personal-memory/SKILL.md`;
-   - apply Account Instructions from `freebuff/account-instructions.md` with the new Worker host. Preserve unrelated instructions, skills and integrations. The PUT method in guide 10 is experimental. If the account already uses another BuffyMind host, confirm the account change before replacing its connector or policy. Back up the current instructions first.
-9. Do not import real memory into the new instance unless the user asks; if they do, follow `prompts/IMPORT_EXISTING_MEMORY.md` and use `merge`. Indexing is automatic (`waitUntil` after writes and the Cron Trigger every 5 minutes). After a large import, an administrator may optionally run `BUFFYMIND_MCP_ADMIN_TOKEN=... node scripts/buffymind.mjs sync-index --limit 20` in batches until pending vector work is zero (guide 19). Never print either token.
-10. Do not touch existing BuffyMind instances, other Workers, other D1 databases, other Vectorize indexes, other skills or other integrations in the account.
-11. Do not run benchmarks, load tests or repeated smoke tests. At the end, report: Worker URL, D1 database name, applied migrations, deployed version, whether semantic search is enabled, configured Freebuff items, and any remaining manual step. Do not print secrets.
+1. **Verify prerequisites.** Check Git, Node.js `>= 22.19.0` (24 LTS recommended), and npm. Run `npm ci` inside `server/` to install dependencies including the pinned Wrangler version. Do not install system packages without consent.
+2. **Verify Cloudflare auth.** Run `npx wrangler whoami` from `server/`. If not authenticated, guide the user through `npx wrangler login` or a session-only `CLOUDFLARE_API_TOKEN` environment variable. Never write tokens to files.
+3. **Run local checks.** From `server/`, run `npm run typecheck:all`, `npm test`, and `npm run test:workers`. Stop and report if any check fails.
+4. **Provision Cloudflare resources.** Confirm the target Cloudflare account and unused names for the Worker, D1 database, and Vectorize index:
+   - Create D1: `npx wrangler d1 create <database-name>`
+   - For hybrid search (default), create Vectorize: `npx wrangler vectorize create <index-name> --dimensions=1024 --metric=cosine`
+   - Copy `server/wrangler.jsonc.example` to `server/wrangler.jsonc`. Set the Worker `name`, `d1_databases[0].database_name`, `d1_databases[0].database_id`, and `vectorize[0].index_name`.
+   - Keep the v1.1.0 defaults in `vars`: `SEMANTIC_SEARCH_ENABLED="true"`, `SEMANTIC_MIN_SCORE="0.50"`, `SYNC_BATCH_SIZE="10"`, `CRON_BATCH_SIZE="10"`, `SYNC_MAX_ATTEMPTS="8"`, `VECTORIZE_VISIBILITY_WINDOW_MS="180000"`, `REBUILD_COOLDOWN_MS="600000"`, and Cron Trigger `*/5 * * * *`.
+   - If the user requests keyword-only mode, remove the `ai`, `vectorize`, and `triggers` blocks from `server/wrangler.jsonc`.
+   - Keep `server/wrangler.jsonc` untracked (never commit it).
+5. **Apply all D1 migrations.** Run `npx wrangler d1 migrations apply <database-name> --remote` and confirm migrations `0001_init.sql` through `0006_entity_type_reindex.sql` are applied.
+6. **Deploy and set secrets.**
+   - Run `npm run deploy` from `server/` and record the `workers.dev` URL.
+   - Set `MCP_TOKEN` (`npx wrangler secret put MCP_TOKEN`) for ordinary Freebuff memory access.
+   - Set a separate `MCP_ADMIN_TOKEN` (`npx wrangler secret put MCP_ADMIN_TOKEN`) for admin CLI maintenance (`index_status`, `sync_index`, `GET /identity`).
+   - Use random tokens of at least 32 bytes entered via the local prompt and stored in a password manager. Never print them.
+7. **Verify deployment identity and index status.**
+   - Check `GET https://<worker-host>/identity` with `Authorization: Bearer <MCP_ADMIN_TOKEN>` (expect HTTP 200 JSON with `service: "buffymind"`). Confirm that `MCP_TOKEN` receives HTTP 404 on `/identity`.
+   - Check index status via `node scripts/buffymind.mjs index-status` using `BUFFYMIND_URL` and `BUFFYMIND_MCP_ADMIN_TOKEN` in the shell environment.
+8. **Configure Freebuff.**
+   - Register remote Custom MCP `personal-memory` with URL `https://<worker-host>/mcp` and header `Authorization: Bearer <MCP_TOKEN>`.
+   - Enable the `personal-memory` skill from `freebuff/skills/personal-memory/SKILL.md`.
+   - Apply Account Instructions from `freebuff/account-instructions.md`, replacing `<your-worker-host>` with the deployed host. Preserve all unrelated skills, connectors, and instructions. Back up existing Account Instructions before using the unofficial `PUT` method from guide 10.
+9. **Optional import.** Do not import real memory unless requested. If requested, follow `prompts/IMPORT_EXISTING_MEMORY.md` with `mode: "merge"`. After a large import, an admin may drain the vector queue in bounded batches (`node scripts/buffymind.mjs sync-index --limit 20`) instead of waiting for the 5-minute Cron Trigger.
+10. **Final report.** Output: Worker URL, D1 database name, Vectorize index name (or keyword-only), applied migrations (`0001` to `0006`), `GET /identity` check result, Freebuff items configured, and any remaining manual steps. Never print tokens or memory contents.
 
 Constraints:
-
-- Free plan only: no paid services, no Durable Objects, no KV, no R2.
-- Do not modify the server code or add features outside the repository scope unless the user explicitly asks.
-- Never commit tokens, `wrangler.jsonc` with private IDs, `.dev.vars`, real memory files, backups or screenshots.
+- Cloudflare Free plan only (no Durable Objects, KV, R2, or Queues).
+- Do not modify existing Workers, D1 databases, Vectorize indexes, or unrelated Freebuff settings.
+- Do not edit server code or run benchmarks/load tests.
