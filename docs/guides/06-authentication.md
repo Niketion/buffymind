@@ -2,7 +2,7 @@
 
 ## Goal
 
-Set the Cloudflare secret `MCP_TOKEN` to protect the `/mcp` endpoint. Without this secret the Worker rejects all MCP requests.
+Set the Cloudflare secret `MCP_TOKEN` to protect the `/mcp` endpoint, plus an optional separate `MCP_ADMIN_TOKEN` for administrative tools (`index_status`, `sync_index`). Without `MCP_TOKEN` the Worker rejects all MCP requests.
 
 ## Prerequisites
 
@@ -12,12 +12,13 @@ Set the Cloudflare secret `MCP_TOKEN` to protect the `/mcp` endpoint. Without th
 
 ## Steps
 
-1. Generate a random token of at least 32 bytes (64 hex characters recommended).
+1. Generate a random token of at least 32 bytes (64 hex characters recommended) for `MCP_TOKEN`, used by Freebuff for ordinary memory tools.
 2. Set it as the Cloudflare secret `MCP_TOKEN` from `server/`.
-3. Check that the secret is listed (name only, never the value).
-4. For local development create `server/.dev.vars` with `MCP_TOKEN=...` (file ignored by Git).
-5. Save the token in the user's password manager, not in repository files.
-6. To rotate the token: repeat step 2 and update Freebuff and scripts.
+3. Generate a second, different random token for `MCP_ADMIN_TOKEN` and set it with `npx wrangler secret put MCP_ADMIN_TOKEN`. Only the CLI needs this token; agents must not have it. Without `MCP_ADMIN_TOKEN`, admin tools stay hidden unless `ADMIN_TOOLS_ENABLED="true"` is set explicitly for a single-token deployment.
+4. Check that both secrets are listed (names only, never the values).
+5. For local development create `server/.dev.vars` with `MCP_TOKEN=...` and optionally `MCP_ADMIN_TOKEN=...` (file ignored by Git).
+6. Save the tokens in the user's password manager, not in repository files.
+7. To rotate a token: repeat the secret command and update Freebuff (member token) or the local CLI variables (admin token).
 
 ## Commands
 
@@ -27,6 +28,7 @@ openssl rand -hex 32
 
 cd server
 npx wrangler secret put MCP_TOKEN
+npx wrangler secret put MCP_ADMIN_TOKEN
 npx wrangler secret list
 
 # Local development only (uncommitted file)
@@ -42,7 +44,7 @@ node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
 ## Expected result
 
 - `wrangler secret put` asks for the value and confirms installation.
-- `wrangler secret list` shows `MCP_TOKEN` without its value.
+- `wrangler secret list` shows `MCP_TOKEN` and `MCP_ADMIN_TOKEN` without values.
 - `server/.dev.vars` exists only locally and is not tracked by Git.
 
 ## Common errors

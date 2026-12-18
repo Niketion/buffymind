@@ -12,7 +12,7 @@ Use the existing BuffyMind instance from another computer **without creating a n
 
 ## Steps
 
-1. Install Node.js 20+, Git and Freebuff on the second device; sign in with the same Freebuff account.
+1. Install Node.js 22.19+ (24 LTS recommended), Git and Freebuff on the second device; sign in with the same Freebuff account.
 2. Clone the repository locally to read the documentation and files:
    `git clone https://github.com/Niketion/buffymind.git`
 3. Check whether the account already has the Custom MCP `personal-memory` configured and enabled in Freebuff (account-level configuration syncs between devices).

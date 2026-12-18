@@ -1,0 +1,1618 @@
+{
+  "version": 1,
+  "description": "Synthetic bilingual retrieval benchmark for calibration and evaluation. Ground truth is the exact set of observation contents. The simulated embedding provider is NOT BGE-M3; results do not measure real model quality.",
+  "observations": [
+    {
+      "scope": "personal",
+      "entityName": "Profilo utente",
+      "entityType": "person",
+      "content": "Preferisce risposte brevi e concrete."
+    },
+    {
+      "scope": "personal",
+      "entityName": "Profilo utente",
+      "entityType": "person",
+      "content": "Vive a Milano."
+    },
+    {
+      "scope": "personal",
+      "entityName": "Profilo utente",
+      "entityType": "person",
+      "content": "Beve caffè senza zucchero la mattina."
+    },
+    {
+      "scope": "personal",
+      "entityName": "Famiglia",
+      "entityType": "person",
+      "content": "Ha una moglie e due figli."
+    },
+    {
+      "scope": "personal",
+      "entityName": "Salute",
+      "entityType": "note",
+      "content": "È allergico alle arachidi."
+    },
+    {
+      "scope": "personal",
+      "entityName": "Tempo libero",
+      "entityType": "habit",
+      "content": "Nel tempo libero fa escursioni in montagna."
+    },
+    {
+      "scope": "personal",
+      "entityName": "Tecnologia personale",
+      "entityType": "device",
+      "content": "Usa un iPhone personale."
+    },
+    {
+      "scope": "personal",
+      "entityName": "Lingue",
+      "entityType": "skill",
+      "content": "Studia spagnolo da due anni."
+    },
+    {
+      "scope": "personal",
+      "entityName": "Preferenze aggiornate",
+      "entityType": "preference",
+      "content": "Preferisce il caffè nero la mattina (dicembre 2026)."
+    },
+    {
+      "scope": "personal",
+      "entityName": "Preferenze aggiornate",
+      "entityType": "preference",
+      "content": "Preferisce il tè verde la mattina (novembre 2026)."
+    },
+    {
+      "scope": "personal",
+      "entityName": "Cucina",
+      "entityType": "note",
+      "content": "Non mangia carne rossa."
+    },
+    {
+      "scope": "personal",
+      "entityName": "Viaggi",
+      "entityType": "note",
+      "content": "Sogna un viaggio in Giappone."
+    },
+    {
+      "scope": "professional",
+      "entityName": "Carriera",
+      "entityType": "role",
+      "content": "Lavora come backend developer con Python."
+    },
+    {
+      "scope": "professional",
+      "entityName": "Team",
+      "entityType": "team",
+      "content": "Il team usa Redis per la cache delle query frequenti."
+    },
+    {
+      "scope": "professional",
+      "entityName": "Competenze",
+      "entityType": "skill",
+      "content": "Conosce l'autenticazione con token Bearer e la sicurezza delle API."
+    },
+    {
+      "scope": "professional",
+      "entityName": "Azienda",
+      "entityType": "company",
+      "content": "Lavora presso Acme come ingegnere del software."
+    },
+    {
+      "scope": "professional",
+      "entityName": "Team",
+      "entityType": "team",
+      "content": "Lavora in remoto tre giorni alla settimana."
+    },
+    {
+      "scope": "professional",
+      "entityName": "Competenze",
+      "entityType": "skill",
+      "content": "Usa Kubernetes per distribuire i servizi in produzione."
+    },
+    {
+      "scope": "professional",
+      "entityName": "Competenze",
+      "entityType": "skill",
+      "content": "Scrive documentazione tecnica in italiano e inglese."
+    },
+    {
+      "scope": "professional",
+      "entityName": "Team",
+      "entityType": "team",
+      "content": "Coordina un team di cinque sviluppatori."
+    },
+    {
+      "scope": "professional",
+      "entityName": "Competenze",
+      "entityType": "skill",
+      "content": "Non usa PHP nei nuovi progetti."
+    },
+    {
+      "scope": "professional",
+      "entityName": "Carriera",
+      "entityType": "role",
+      "content": "Tiene sessioni di code review ogni venerdì."
+    },
+    {
+      "scope": "professional",
+      "entityName": "Competenze",
+      "entityType": "skill",
+      "content": "Parla italiano, inglese e tedesco."
+    },
+    {
+      "scope": "project",
+      "entityName": "BuffyMind",
+      "entityType": "project",
+      "content": "Il progetto usa PostgreSQL come database relazionale."
+    },
+    {
+      "scope": "project",
+      "entityName": "BuffyMind",
+      "entityType": "project",
+      "content": "La ricerca semantica usa embedding vettoriali con Vectorize."
+    },
+    {
+      "scope": "project",
+      "entityName": "BuffyMind",
+      "entityType": "project",
+      "content": "Il deploy avviene su Cloudflare Workers con D1."
+    },
+    {
+      "scope": "project",
+      "entityName": "BuffyMind",
+      "entityType": "project",
+      "content": "Il modello bge-m3 genera embedding a 1024 dimensioni."
+    },
+    {
+      "scope": "project",
+      "entityName": "BuffyMind",
+      "entityType": "project",
+      "content": "La pipeline di test usa Vitest con fixture sintetiche."
+    },
+    {
+      "scope": "project",
+      "entityName": "pump.fun.meter",
+      "entityType": "tool",
+      "content": "Lo script pump.fun.meter raccoglie informazioni di mercato."
+    },
+    {
+      "scope": "project",
+      "entityName": "BuffyMind",
+      "entityType": "project",
+      "content": "Le credenziali sono protette da token Bearer e autenticazione."
+    },
+    {
+      "scope": "project",
+      "entityName": "BuffyMind",
+      "entityType": "project",
+      "content": "Il cron elabora la coda vector_outbox con retry e backoff esponenziale."
+    },
+    {
+      "scope": "project",
+      "entityName": "BuffyMind",
+      "entityType": "project",
+      "content": "La fusione ibrida usa Reciprocal Rank Fusion (RRF) con k uguale a 60."
+    },
+    {
+      "scope": "project",
+      "entityName": "BuffyMind",
+      "entityType": "project",
+      "content": "Le operazioni amministrative sync_index richiedono MCP_ADMIN_TOKEN."
+    },
+    {
+      "scope": "project",
+      "entityName": "BuffyMind",
+      "entityType": "project",
+      "content": "L'esportazione JSONL mantiene il formato del knowledge graph."
+    },
+    {
+      "scope": "project",
+      "entityName": "BuffyMind",
+      "entityType": "project",
+      "content": "Ogni scope usa un namespace Vectorize separato."
+    },
+    {
+      "scope": "project",
+      "entityName": "BuffyMind",
+      "entityType": "project",
+      "content": "La migrazione 0003_hardening.sql aggiunge colonne additive e index_meta."
+    },
+    {
+      "scope": "project",
+      "entityName": "BuffyMind",
+      "entityType": "project",
+      "content": "La ricerca keyword usa FTS5 con ranking BM25."
+    },
+    {
+      "scope": "project",
+      "entityName": "BuffyMind",
+      "entityType": "project",
+      "content": "Il parametro SEMANTIC_MIN_SCORE controlla la soglia di similarità."
+    },
+    {
+      "scope": "project",
+      "entityName": "BuffyMind",
+      "entityType": "project",
+      "content": "Il comando BUFFYMIND_MCP_URL configura l'endpoint del CLI."
+    },
+    {
+      "scope": "project",
+      "entityName": "BuffyMind",
+      "entityType": "project",
+      "content": "Il job di indicizzazione usa un claim atomico con lease e content hash."
+    },
+    {
+      "scope": "project",
+      "entityName": "BuffyMind",
+      "entityType": "project",
+      "content": "La ricerca senza scope interroga tre namespace Vectorize."
+    },
+    {
+      "scope": "project",
+      "entityName": "BuffyMind",
+      "entityType": "project",
+      "content": "Il database principale del progetto è PostgreSQL (dicembre 2026)."
+    },
+    {
+      "scope": "project",
+      "entityName": "BuffyMind",
+      "entityType": "project",
+      "content": "Il database principale del progetto è MySQL (ottobre 2026)."
+    },
+    {
+      "scope": "project",
+      "entityName": "BuffyMind",
+      "entityType": "project",
+      "content": "Il backup usa export_memory per ogni scope e import_memory per il ripristino."
+    },
+    {
+      "scope": "project",
+      "entityName": "BuffyMind",
+      "entityType": "project",
+      "content": "Il fallback keyword funziona quando Workers AI non è disponibile."
+    },
+    {
+      "scope": "project",
+      "entityName": "BuffyMind",
+      "entityType": "project",
+      "content": "La ricerca semantica verifica gli ID e gli scope in D1 prima di restituire risultati."
+    },
+    {
+      "scope": "project",
+      "entityName": "BuffyMind",
+      "entityType": "project",
+      "content": "I vettori sono salvati con metadati senza testo delle memorie."
+    },
+    {
+      "scope": "project",
+      "entityName": "BuffyMind",
+      "entityType": "project",
+      "content": "Non usa LangChain né Orama nel progetto."
+    },
+    {
+      "scope": "project",
+      "entityName": "BuffyMind",
+      "entityType": "project",
+      "content": "Il worker espone l'endpoint /mcp autenticato con MCP_TOKEN."
+    },
+    {
+      "scope": "project",
+      "entityName": "BuffyMind",
+      "entityType": "project",
+      "content": "Il test di disaster recovery ripristina FTS5 e indice vettoriale."
+    }
+  ],
+  "queries": [
+    {
+      "id": "cal-001",
+      "split": "calibration",
+      "category": "technical_id",
+      "query": "database relazionale del progetto",
+      "scope": "project",
+      "relevant": [
+        "Il progetto usa PostgreSQL come database relazionale."
+      ]
+    },
+    {
+      "id": "cal-002",
+      "split": "calibration",
+      "category": "technical_id",
+      "query": "modello di embedding bge-m3",
+      "scope": "project",
+      "relevant": [
+        "Il modello bge-m3 genera embedding a 1024 dimensioni."
+      ]
+    },
+    {
+      "id": "cal-003",
+      "split": "calibration",
+      "category": "proper_name",
+      "query": "script pump.fun.meter di mercato",
+      "scope": "project",
+      "relevant": [
+        "Lo script pump.fun.meter raccoglie informazioni di mercato."
+      ]
+    },
+    {
+      "id": "cal-004",
+      "split": "calibration",
+      "category": "technical_id",
+      "query": "parametro soglia SEMANTIC_MIN_SCORE",
+      "scope": "project",
+      "relevant": [
+        "Il parametro SEMANTIC_MIN_SCORE controlla la soglia di similarità."
+      ]
+    },
+    {
+      "id": "cal-005",
+      "split": "calibration",
+      "category": "technical_id",
+      "query": "coda vettoriale vector_outbox",
+      "scope": "project",
+      "relevant": [
+        "Il cron elabora la coda vector_outbox con retry e backoff esponenziale."
+      ]
+    },
+    {
+      "id": "cal-006",
+      "split": "calibration",
+      "category": "technical_id",
+      "query": "sync_index",
+      "scope": "project",
+      "relevant": [
+        "Le operazioni amministrative sync_index richiedono MCP_ADMIN_TOKEN."
+      ]
+    },
+    {
+      "id": "cal-007",
+      "split": "calibration",
+      "category": "technical_id",
+      "query": "migrazione 0003_hardening.sql",
+      "scope": "project",
+      "relevant": [
+        "La migrazione 0003_hardening.sql aggiunge colonne additive e index_meta."
+      ]
+    },
+    {
+      "id": "cal-008",
+      "split": "calibration",
+      "category": "proper_name",
+      "query": "test con Vitest e fixture",
+      "scope": "project",
+      "relevant": [
+        "La pipeline di test usa Vitest con fixture sintetiche."
+      ]
+    },
+    {
+      "id": "cal-009",
+      "split": "calibration",
+      "category": "proper_name",
+      "query": "azienda Acme",
+      "scope": "professional",
+      "relevant": [
+        "Lavora presso Acme come ingegnere del software."
+      ]
+    },
+    {
+      "id": "cal-010",
+      "split": "calibration",
+      "category": "proper_name",
+      "query": "città di Milano",
+      "scope": "personal",
+      "relevant": [
+        "Vive a Milano."
+      ]
+    },
+    {
+      "id": "cal-011",
+      "split": "calibration",
+      "category": "cross_language",
+      "query": "where is the user based?",
+      "scope": "personal",
+      "relevant": [
+        "Vive a Milano."
+      ]
+    },
+    {
+      "id": "cal-012",
+      "split": "calibration",
+      "category": "en",
+      "query": "what food allergy does the user have?",
+      "scope": "personal",
+      "relevant": [
+        "È allergico alle arachidi."
+      ]
+    },
+    {
+      "id": "cal-013",
+      "split": "calibration",
+      "category": "synonym",
+      "query": "archivio temporaneo veloce",
+      "scope": "professional",
+      "relevant": [
+        "Il team usa Redis per la cache delle query frequenti."
+      ]
+    },
+    {
+      "id": "cal-014",
+      "split": "calibration",
+      "category": "paraphrase",
+      "query": "dove sono salvati i dati strutturati?",
+      "scope": "project",
+      "relevant": [
+        "Il progetto usa PostgreSQL come database relazionale."
+      ]
+    },
+    {
+      "id": "cal-015",
+      "split": "calibration",
+      "category": "paraphrase",
+      "query": "come viene pubblicato il servizio?",
+      "scope": "project",
+      "relevant": [
+        "Il deploy avviene su Cloudflare Workers con D1."
+      ]
+    },
+    {
+      "id": "cal-016",
+      "split": "calibration",
+      "category": "cross_language",
+      "query": "how is authentication protected?",
+      "scope": "project",
+      "relevant": [
+        "Le credenziali sono protette da token Bearer e autenticazione."
+      ]
+    },
+    {
+      "id": "cal-017",
+      "split": "calibration",
+      "category": "synonym",
+      "query": "ruolo di sviluppatore",
+      "scope": "professional",
+      "relevant": [
+        "Lavora come backend developer con Python."
+      ]
+    },
+    {
+      "id": "cal-018",
+      "split": "calibration",
+      "category": "personal_preference",
+      "query": "short answers preference",
+      "scope": "personal",
+      "relevant": [
+        "Preferisce risposte brevi e concrete."
+      ]
+    },
+    {
+      "id": "cal-019",
+      "split": "calibration",
+      "category": "personal_preference",
+      "query": "bevanda senza zucchero la mattina",
+      "scope": "personal",
+      "relevant": [
+        "Beve caffè senza zucchero la mattina."
+      ]
+    },
+    {
+      "id": "cal-020",
+      "split": "calibration",
+      "category": "personal_preference",
+      "query": "quanti figli ha?",
+      "scope": "personal",
+      "relevant": [
+        "Ha una moglie e due figli."
+      ]
+    },
+    {
+      "id": "cal-021",
+      "split": "calibration",
+      "category": "personal_preference",
+      "query": "che attività fa nel tempo libero?",
+      "scope": "personal",
+      "relevant": [
+        "Nel tempo libero fa escursioni in montagna."
+      ]
+    },
+    {
+      "id": "cal-022",
+      "split": "calibration",
+      "category": "professional",
+      "query": "lavora in remoto?",
+      "scope": "professional",
+      "relevant": [
+        "Lavora in remoto tre giorni alla settimana."
+      ]
+    },
+    {
+      "id": "cal-023",
+      "split": "calibration",
+      "category": "professional",
+      "query": "quali lingue parla?",
+      "scope": "professional",
+      "relevant": [
+        "Parla italiano, inglese e tedesco."
+      ]
+    },
+    {
+      "id": "cal-024",
+      "split": "calibration",
+      "category": "project_decision",
+      "query": "come funziona la fusione ibrida RRF?",
+      "scope": "project",
+      "relevant": [
+        "La fusione ibrida usa Reciprocal Rank Fusion (RRF) con k uguale a 60."
+      ]
+    },
+    {
+      "id": "cal-025",
+      "split": "calibration",
+      "category": "project_decision",
+      "query": "come funziona il cron di sincronizzazione?",
+      "scope": "project",
+      "relevant": [
+        "Il cron elabora la coda vector_outbox con retry e backoff esponenziale."
+      ]
+    },
+    {
+      "id": "cal-026",
+      "split": "calibration",
+      "category": "project_decision",
+      "query": "perché usare namespace separati?",
+      "scope": "project",
+      "relevant": [
+        "Ogni scope usa un namespace Vectorize separato."
+      ]
+    },
+    {
+      "id": "cal-027",
+      "split": "calibration",
+      "category": "negation",
+      "query": "usa PHP?",
+      "scope": "professional",
+      "relevant": [
+        "Non usa PHP nei nuovi progetti."
+      ]
+    },
+    {
+      "id": "cal-028",
+      "split": "calibration",
+      "category": "negation",
+      "query": "usa LangChain?",
+      "scope": "project",
+      "relevant": [
+        "Non usa LangChain né Orama nel progetto."
+      ]
+    },
+    {
+      "id": "cal-029",
+      "split": "calibration",
+      "category": "contradictory",
+      "query": "qual è il database principale del progetto?",
+      "scope": "project",
+      "relevant": [
+        "Il database principale del progetto è PostgreSQL (dicembre 2026)."
+      ]
+    },
+    {
+      "id": "cal-030",
+      "split": "calibration",
+      "category": "contradictory",
+      "query": "quale bevanda preferisce la mattina?",
+      "scope": "personal",
+      "relevant": [
+        "Preferisce il caffè nero la mattina (dicembre 2026)."
+      ]
+    },
+    {
+      "id": "cal-031",
+      "split": "calibration",
+      "category": "ambiguous",
+      "query": "token di autenticazione",
+      "relevant": [
+        "Conosce l'autenticazione con token Bearer e la sicurezza delle API.",
+        "Le credenziali sono protette da token Bearer e autenticazione."
+      ]
+    },
+    {
+      "id": "cal-032",
+      "split": "calibration",
+      "category": "ambiguous",
+      "query": "servizio Cloudflare Workers",
+      "relevant": [
+        "Il deploy avviene su Cloudflare Workers con D1."
+      ]
+    },
+    {
+      "id": "cal-033",
+      "split": "calibration",
+      "category": "negative",
+      "query": "ricetta della torta al cioccolato",
+      "relevant": []
+    },
+    {
+      "id": "cal-034",
+      "split": "calibration",
+      "category": "negative",
+      "query": "flight booking to Tokyo next week",
+      "relevant": []
+    },
+    {
+      "id": "cal-035",
+      "split": "calibration",
+      "category": "negative",
+      "query": "PostgreSQL in ambito personale",
+      "scope": "personal",
+      "relevant": []
+    },
+    {
+      "id": "cal-036",
+      "split": "calibration",
+      "category": "negative",
+      "query": "Kubernetes in ambito progetto",
+      "scope": "project",
+      "relevant": []
+    },
+    {
+      "id": "eval-001",
+      "split": "evaluation",
+      "category": "personal_preference",
+      "query": "preferisce risposte brevi?",
+      "scope": "personal",
+      "relevant": [
+        "Preferisce risposte brevi e concrete."
+      ]
+    },
+    {
+      "id": "eval-002",
+      "split": "evaluation",
+      "category": "personal_preference",
+      "query": "dove vive?",
+      "scope": "personal",
+      "relevant": [
+        "Vive a Milano."
+      ]
+    },
+    {
+      "id": "eval-003",
+      "split": "evaluation",
+      "category": "personal_preference",
+      "query": "che bevanda beve senza zucchero?",
+      "scope": "personal",
+      "relevant": [
+        "Beve caffè senza zucchero la mattina."
+      ]
+    },
+    {
+      "id": "eval-004",
+      "split": "evaluation",
+      "category": "personal_preference",
+      "query": "com'è composta la famiglia?",
+      "scope": "personal",
+      "relevant": [
+        "Ha una moglie e due figli."
+      ]
+    },
+    {
+      "id": "eval-005",
+      "split": "evaluation",
+      "category": "personal_preference",
+      "query": "a cosa è allergico?",
+      "scope": "personal",
+      "relevant": [
+        "È allergico alle arachidi."
+      ]
+    },
+    {
+      "id": "eval-006",
+      "split": "evaluation",
+      "category": "personal_preference",
+      "query": "che hobby ha nel tempo libero?",
+      "scope": "personal",
+      "relevant": [
+        "Nel tempo libero fa escursioni in montagna."
+      ]
+    },
+    {
+      "id": "eval-007",
+      "split": "evaluation",
+      "category": "personal_preference",
+      "query": "che telefono usa?",
+      "scope": "personal",
+      "relevant": [
+        "Usa un iPhone personale."
+      ]
+    },
+    {
+      "id": "eval-008",
+      "split": "evaluation",
+      "category": "personal_preference",
+      "query": "quale lingua studia?",
+      "scope": "personal",
+      "relevant": [
+        "Studia spagnolo da due anni."
+      ]
+    },
+    {
+      "id": "eval-009",
+      "split": "evaluation",
+      "category": "negation",
+      "query": "che carne non mangia?",
+      "scope": "personal",
+      "relevant": [
+        "Non mangia carne rossa."
+      ]
+    },
+    {
+      "id": "eval-010",
+      "split": "evaluation",
+      "category": "personal_preference",
+      "query": "dove vorrebbe viaggiare?",
+      "scope": "personal",
+      "relevant": [
+        "Sogna un viaggio in Giappone."
+      ]
+    },
+    {
+      "id": "eval-011",
+      "split": "evaluation",
+      "category": "professional",
+      "query": "dove lavora e con che ruolo?",
+      "scope": "professional",
+      "relevant": [
+        "Lavora come backend developer con Python.",
+        "Lavora presso Acme come ingegnere del software."
+      ]
+    },
+    {
+      "id": "eval-012",
+      "split": "evaluation",
+      "category": "professional",
+      "query": "che database usa il team per la cache?",
+      "scope": "professional",
+      "relevant": [
+        "Il team usa Redis per la cache delle query frequenti."
+      ]
+    },
+    {
+      "id": "eval-013",
+      "split": "evaluation",
+      "category": "professional",
+      "query": "come protegge le API?",
+      "scope": "professional",
+      "relevant": [
+        "Conosce l'autenticazione con token Bearer e la sicurezza delle API."
+      ]
+    },
+    {
+      "id": "eval-014",
+      "split": "evaluation",
+      "category": "professional",
+      "query": "quanti giorni lavora da casa?",
+      "scope": "professional",
+      "relevant": [
+        "Lavora in remoto tre giorni alla settimana."
+      ]
+    },
+    {
+      "id": "eval-015",
+      "split": "evaluation",
+      "category": "professional",
+      "query": "che strumento usa per distribuire i servizi?",
+      "scope": "professional",
+      "relevant": [
+        "Usa Kubernetes per distribuire i servizi in produzione."
+      ]
+    },
+    {
+      "id": "eval-016",
+      "split": "evaluation",
+      "category": "professional",
+      "query": "in quali lingue scrive la documentazione?",
+      "scope": "professional",
+      "relevant": [
+        "Scrive documentazione tecnica in italiano e inglese."
+      ]
+    },
+    {
+      "id": "eval-017",
+      "split": "evaluation",
+      "category": "professional",
+      "query": "quante persone coordina?",
+      "scope": "professional",
+      "relevant": [
+        "Coordina un team di cinque sviluppatori."
+      ]
+    },
+    {
+      "id": "eval-018",
+      "split": "evaluation",
+      "category": "negation",
+      "query": "usa PHP nei nuovi progetti?",
+      "scope": "professional",
+      "relevant": [
+        "Non usa PHP nei nuovi progetti."
+      ]
+    },
+    {
+      "id": "eval-019",
+      "split": "evaluation",
+      "category": "professional",
+      "query": "quando fa code review?",
+      "scope": "professional",
+      "relevant": [
+        "Tiene sessioni di code review ogni venerdì."
+      ]
+    },
+    {
+      "id": "eval-020",
+      "split": "evaluation",
+      "category": "professional",
+      "query": "quali lingue conosce?",
+      "scope": "professional",
+      "relevant": [
+        "Parla italiano, inglese e tedesco."
+      ]
+    },
+    {
+      "id": "eval-021",
+      "split": "evaluation",
+      "category": "project_decision",
+      "query": "quale database relazionale usa il progetto?",
+      "scope": "project",
+      "relevant": [
+        "Il progetto usa PostgreSQL come database relazionale."
+      ]
+    },
+    {
+      "id": "eval-022",
+      "split": "evaluation",
+      "category": "project_decision",
+      "query": "che motore di ricerca semantica usa?",
+      "scope": "project",
+      "relevant": [
+        "La ricerca semantica usa embedding vettoriali con Vectorize."
+      ]
+    },
+    {
+      "id": "eval-023",
+      "split": "evaluation",
+      "category": "project_decision",
+      "query": "dove avviene il deploy?",
+      "scope": "project",
+      "relevant": [
+        "Il deploy avviene su Cloudflare Workers con D1."
+      ]
+    },
+    {
+      "id": "eval-024",
+      "split": "evaluation",
+      "category": "project_decision",
+      "query": "quante dimensioni hanno gli embedding?",
+      "scope": "project",
+      "relevant": [
+        "Il modello bge-m3 genera embedding a 1024 dimensioni."
+      ]
+    },
+    {
+      "id": "eval-025",
+      "split": "evaluation",
+      "category": "project_decision",
+      "query": "che framework di test usa la pipeline?",
+      "scope": "project",
+      "relevant": [
+        "La pipeline di test usa Vitest con fixture sintetiche."
+      ]
+    },
+    {
+      "id": "eval-026",
+      "split": "evaluation",
+      "category": "project_decision",
+      "query": "come funziona la fusione ibrida?",
+      "scope": "project",
+      "relevant": [
+        "La fusione ibrida usa Reciprocal Rank Fusion (RRF) con k uguale a 60."
+      ]
+    },
+    {
+      "id": "eval-027",
+      "split": "evaluation",
+      "category": "project_decision",
+      "query": "come sono protette le credenziali nel progetto?",
+      "scope": "project",
+      "relevant": [
+        "Le credenziali sono protette da token Bearer e autenticazione."
+      ]
+    },
+    {
+      "id": "eval-028",
+      "split": "evaluation",
+      "category": "project_decision",
+      "query": "come vengono separati gli scope in Vectorize?",
+      "scope": "project",
+      "relevant": [
+        "Ogni scope usa un namespace Vectorize separato."
+      ]
+    },
+    {
+      "id": "eval-029",
+      "split": "evaluation",
+      "category": "project_decision",
+      "query": "che ruolo ha FTS5?",
+      "scope": "project",
+      "relevant": [
+        "La ricerca keyword usa FTS5 con ranking BM25."
+      ]
+    },
+    {
+      "id": "eval-030",
+      "split": "evaluation",
+      "category": "project_decision",
+      "query": "come si ripristina la memoria dopo un guasto?",
+      "scope": "project",
+      "relevant": [
+        "Il backup usa export_memory per ogni scope e import_memory per il ripristino."
+      ]
+    },
+    {
+      "id": "eval-031",
+      "split": "evaluation",
+      "category": "technical_id",
+      "query": "MCP_ADMIN_TOKEN",
+      "scope": "project",
+      "relevant": [
+        "Le operazioni amministrative sync_index richiedono MCP_ADMIN_TOKEN."
+      ]
+    },
+    {
+      "id": "eval-032",
+      "split": "evaluation",
+      "category": "technical_id",
+      "query": "index_meta",
+      "scope": "project",
+      "relevant": [
+        "La migrazione 0003_hardening.sql aggiunge colonne additive e index_meta."
+      ]
+    },
+    {
+      "id": "eval-033",
+      "split": "evaluation",
+      "category": "technical_id",
+      "query": "SEMANTIC_MIN_SCORE",
+      "scope": "project",
+      "relevant": [
+        "Il parametro SEMANTIC_MIN_SCORE controlla la soglia di similarità."
+      ]
+    },
+    {
+      "id": "eval-034",
+      "split": "evaluation",
+      "category": "technical_id",
+      "query": "vector_outbox",
+      "scope": "project",
+      "relevant": [
+        "Il cron elabora la coda vector_outbox con retry e backoff esponenziale."
+      ]
+    },
+    {
+      "id": "eval-035",
+      "split": "evaluation",
+      "category": "technical_id",
+      "query": "0003_hardening.sql",
+      "scope": "project",
+      "relevant": [
+        "La migrazione 0003_hardening.sql aggiunge colonne additive e index_meta."
+      ]
+    },
+    {
+      "id": "eval-036",
+      "split": "evaluation",
+      "category": "technical_id",
+      "query": "RRF",
+      "scope": "project",
+      "relevant": [
+        "La fusione ibrida usa Reciprocal Rank Fusion (RRF) con k uguale a 60."
+      ]
+    },
+    {
+      "id": "eval-037",
+      "split": "evaluation",
+      "category": "technical_id",
+      "query": "BM25",
+      "scope": "project",
+      "relevant": [
+        "La ricerca keyword usa FTS5 con ranking BM25."
+      ]
+    },
+    {
+      "id": "eval-038",
+      "split": "evaluation",
+      "category": "technical_id",
+      "query": "BUFFYMIND_MCP_URL",
+      "scope": "project",
+      "relevant": [
+        "Il comando BUFFYMIND_MCP_URL configura l'endpoint del CLI."
+      ]
+    },
+    {
+      "id": "eval-039",
+      "split": "evaluation",
+      "category": "technical_id",
+      "query": "export_memory",
+      "scope": "project",
+      "relevant": [
+        "Il backup usa export_memory per ogni scope e import_memory per il ripristino."
+      ]
+    },
+    {
+      "id": "eval-040",
+      "split": "evaluation",
+      "category": "technical_id",
+      "query": "MCP_TOKEN",
+      "scope": "project",
+      "relevant": [
+        "Il worker espone l'endpoint /mcp autenticato con MCP_TOKEN."
+      ]
+    },
+    {
+      "id": "eval-041",
+      "split": "evaluation",
+      "category": "proper_name",
+      "query": "Vitest",
+      "scope": "project",
+      "relevant": [
+        "La pipeline di test usa Vitest con fixture sintetiche."
+      ]
+    },
+    {
+      "id": "eval-042",
+      "split": "evaluation",
+      "category": "proper_name",
+      "query": "PostgreSQL",
+      "scope": "project",
+      "relevant": [
+        "Il progetto usa PostgreSQL come database relazionale.",
+        "Il database principale del progetto è PostgreSQL (dicembre 2026)."
+      ]
+    },
+    {
+      "id": "eval-043",
+      "split": "evaluation",
+      "category": "proper_name",
+      "query": "Redis",
+      "scope": "professional",
+      "relevant": [
+        "Il team usa Redis per la cache delle query frequenti."
+      ]
+    },
+    {
+      "id": "eval-044",
+      "split": "evaluation",
+      "category": "proper_name",
+      "query": "Kubernetes",
+      "scope": "professional",
+      "relevant": [
+        "Usa Kubernetes per distribuire i servizi in produzione."
+      ]
+    },
+    {
+      "id": "eval-045",
+      "split": "evaluation",
+      "category": "proper_name",
+      "query": "Acme",
+      "scope": "professional",
+      "relevant": [
+        "Lavora presso Acme come ingegnere del software."
+      ]
+    },
+    {
+      "id": "eval-046",
+      "split": "evaluation",
+      "category": "proper_name",
+      "query": "pump.fun.meter",
+      "scope": "project",
+      "relevant": [
+        "Lo script pump.fun.meter raccoglie informazioni di mercato."
+      ]
+    },
+    {
+      "id": "eval-047",
+      "split": "evaluation",
+      "category": "en",
+      "query": "What database does the project use?",
+      "scope": "project",
+      "relevant": [
+        "Il progetto usa PostgreSQL come database relazionale."
+      ]
+    },
+    {
+      "id": "eval-048",
+      "split": "evaluation",
+      "category": "en",
+      "query": "Where does the user live?",
+      "scope": "personal",
+      "relevant": [
+        "Vive a Milano."
+      ]
+    },
+    {
+      "id": "eval-049",
+      "split": "evaluation",
+      "category": "en",
+      "query": "What is the user allergic to?",
+      "scope": "personal",
+      "relevant": [
+        "È allergico alle arachidi."
+      ]
+    },
+    {
+      "id": "eval-050",
+      "split": "evaluation",
+      "category": "en",
+      "query": "How many children does the user have?",
+      "scope": "personal",
+      "relevant": [
+        "Ha una moglie e due figli."
+      ]
+    },
+    {
+      "id": "eval-051",
+      "split": "evaluation",
+      "category": "en",
+      "query": "What testing framework is used?",
+      "scope": "project",
+      "relevant": [
+        "La pipeline di test usa Vitest con fixture sintetiche."
+      ]
+    },
+    {
+      "id": "eval-052",
+      "split": "evaluation",
+      "category": "en",
+      "query": "Which company does the user work for?",
+      "scope": "professional",
+      "relevant": [
+        "Lavora presso Acme come ingegnere del software."
+      ]
+    },
+    {
+      "id": "eval-053",
+      "split": "evaluation",
+      "category": "cross_language",
+      "query": "dove vengono generati gli embedding?",
+      "scope": "project",
+      "relevant": [
+        "Il modello bge-m3 genera embedding a 1024 dimensioni."
+      ]
+    },
+    {
+      "id": "eval-054",
+      "split": "evaluation",
+      "category": "cross_language",
+      "query": "how does the scheduled cron process the queue?",
+      "scope": "project",
+      "relevant": [
+        "Il cron elabora la coda vector_outbox con retry e backoff esponenziale."
+      ]
+    },
+    {
+      "id": "eval-055",
+      "split": "evaluation",
+      "category": "cross_language",
+      "query": "which language does the user study?",
+      "scope": "personal",
+      "relevant": [
+        "Studia spagnolo da due anni."
+      ]
+    },
+    {
+      "id": "eval-056",
+      "split": "evaluation",
+      "category": "cross_language",
+      "query": "what is the semantic search threshold parameter?",
+      "scope": "project",
+      "relevant": [
+        "Il parametro SEMANTIC_MIN_SCORE controlla la soglia di similarità."
+      ]
+    },
+    {
+      "id": "eval-057",
+      "split": "evaluation",
+      "category": "cross_language",
+      "query": "quale modello genera i vettori?",
+      "scope": "project",
+      "relevant": [
+        "Il modello bge-m3 genera embedding a 1024 dimensioni."
+      ]
+    },
+    {
+      "id": "eval-058",
+      "split": "evaluation",
+      "category": "cross_language",
+      "query": "what prevents stale vectors after a delete?",
+      "scope": "project",
+      "relevant": [
+        "La ricerca semantica verifica gli ID e gli scope in D1 prima di restituire risultati."
+      ]
+    },
+    {
+      "id": "eval-059",
+      "split": "evaluation",
+      "category": "cross_language",
+      "query": "where are vectors stored?",
+      "scope": "project",
+      "relevant": [
+        "La ricerca semantica usa embedding vettoriali con Vectorize."
+      ]
+    },
+    {
+      "id": "eval-060",
+      "split": "evaluation",
+      "category": "cross_language",
+      "query": "che lavoro fa l'utente?",
+      "scope": "professional",
+      "relevant": [
+        "Lavora come backend developer con Python."
+      ]
+    },
+    {
+      "id": "eval-061",
+      "split": "evaluation",
+      "category": "synonym",
+      "query": "memoria temporanea per query ripetute",
+      "scope": "professional",
+      "relevant": [
+        "Il team usa Redis per la cache delle query frequenti."
+      ]
+    },
+    {
+      "id": "eval-062",
+      "split": "evaluation",
+      "category": "synonym",
+      "query": "protezione degli accessi con token",
+      "scope": "professional",
+      "relevant": [
+        "Conosce l'autenticazione con token Bearer e la sicurezza delle API."
+      ]
+    },
+    {
+      "id": "eval-063",
+      "split": "evaluation",
+      "category": "synonym",
+      "query": "orchestrazione di container in produzione",
+      "scope": "professional",
+      "relevant": [
+        "Usa Kubernetes per distribuire i servizi in produzione."
+      ]
+    },
+    {
+      "id": "eval-064",
+      "split": "evaluation",
+      "category": "synonym",
+      "query": "salvataggio portabile del grafo",
+      "scope": "project",
+      "relevant": [
+        "L'esportazione JSONL mantiene il formato del knowledge graph."
+      ]
+    },
+    {
+      "id": "eval-065",
+      "split": "evaluation",
+      "category": "synonym",
+      "query": "soglia di similarità configurabile",
+      "scope": "project",
+      "relevant": [
+        "Il parametro SEMANTIC_MIN_SCORE controlla la soglia di similarità."
+      ]
+    },
+    {
+      "id": "eval-066",
+      "split": "evaluation",
+      "category": "synonym",
+      "query": "indice testuale con ranking per rilevanza",
+      "scope": "project",
+      "relevant": [
+        "La ricerca keyword usa FTS5 con ranking BM25."
+      ]
+    },
+    {
+      "id": "eval-067",
+      "split": "evaluation",
+      "category": "synonym",
+      "query": "sicurezza amministrativa delle operazioni costose",
+      "scope": "project",
+      "relevant": [
+        "Le operazioni amministrative sync_index richiedono MCP_ADMIN_TOKEN."
+      ]
+    },
+    {
+      "id": "eval-068",
+      "split": "evaluation",
+      "category": "synonym",
+      "query": "ripristino dopo un disastro",
+      "scope": "project",
+      "relevant": [
+        "Il test di disaster recovery ripristina FTS5 e indice vettoriale."
+      ]
+    },
+    {
+      "id": "eval-069",
+      "split": "evaluation",
+      "category": "paraphrase",
+      "query": "come si evita di restituire memorie cancellate?",
+      "scope": "project",
+      "relevant": [
+        "La ricerca semantica verifica gli ID e gli scope in D1 prima di restituire risultati."
+      ]
+    },
+    {
+      "id": "eval-070",
+      "split": "evaluation",
+      "category": "paraphrase",
+      "query": "cosa succede se il servizio AI è irraggiungibile?",
+      "scope": "project",
+      "relevant": [
+        "Il fallback keyword funziona quando Workers AI non è disponibile."
+      ]
+    },
+    {
+      "id": "eval-071",
+      "split": "evaluation",
+      "category": "paraphrase",
+      "query": "come sono rappresentati i metadati vettoriali?",
+      "scope": "project",
+      "relevant": [
+        "I vettori sono salvati con metadati senza testo delle memorie."
+      ]
+    },
+    {
+      "id": "eval-072",
+      "split": "evaluation",
+      "category": "paraphrase",
+      "query": "quante ricerche vettoriali parte una query senza ambito?",
+      "scope": "project",
+      "relevant": [
+        "La ricerca senza scope interroga tre namespace Vectorize."
+      ]
+    },
+    {
+      "id": "eval-073",
+      "split": "evaluation",
+      "category": "paraphrase",
+      "query": "come si evita che due worker elaborino lo stesso job?",
+      "scope": "project",
+      "relevant": [
+        "Il job di indicizzazione usa un claim atomico con lease e content hash."
+      ]
+    },
+    {
+      "id": "eval-074",
+      "split": "evaluation",
+      "category": "paraphrase",
+      "query": "che dati vengono salvati nei vettori?",
+      "scope": "project",
+      "relevant": [
+        "I vettori sono salvati con metadati senza testo delle memorie."
+      ]
+    },
+    {
+      "id": "eval-075",
+      "split": "evaluation",
+      "category": "paraphrase",
+      "query": "come si mantiene il backup tra i dispositivi?",
+      "scope": "project",
+      "relevant": [
+        "Il backup usa export_memory per ogni scope e import_memory per il ripristino."
+      ]
+    },
+    {
+      "id": "eval-076",
+      "split": "evaluation",
+      "category": "paraphrase",
+      "query": "come funziona il job di sincronizzazione vettoriale?",
+      "scope": "project",
+      "relevant": [
+        "Il job di indicizzazione usa un claim atomico con lease e content hash."
+      ]
+    },
+    {
+      "id": "eval-077",
+      "split": "evaluation",
+      "category": "negation",
+      "query": "il progetto usa PHP?",
+      "scope": "professional",
+      "relevant": [
+        "Non usa PHP nei nuovi progetti."
+      ]
+    },
+    {
+      "id": "eval-078",
+      "split": "evaluation",
+      "category": "negation",
+      "query": "il progetto usa LangChain o Orama?",
+      "scope": "project",
+      "relevant": [
+        "Non usa LangChain né Orama nel progetto."
+      ]
+    },
+    {
+      "id": "eval-079",
+      "split": "evaluation",
+      "category": "negation",
+      "query": "l'utente mangia carne rossa?",
+      "scope": "personal",
+      "relevant": [
+        "Non mangia carne rossa."
+      ]
+    },
+    {
+      "id": "eval-080",
+      "split": "evaluation",
+      "category": "negative",
+      "query": "miglior spiaggia della Sardegna",
+      "relevant": []
+    },
+    {
+      "id": "eval-081",
+      "split": "evaluation",
+      "category": "contradictory",
+      "query": "qual è il database principale attuale del progetto?",
+      "scope": "project",
+      "relevant": [
+        "Il database principale del progetto è PostgreSQL (dicembre 2026)."
+      ]
+    },
+    {
+      "id": "eval-082",
+      "split": "evaluation",
+      "category": "contradictory",
+      "query": "bevanda preferita la mattina?",
+      "scope": "personal",
+      "relevant": [
+        "Preferisce il caffè nero la mattina (dicembre 2026)."
+      ]
+    },
+    {
+      "id": "eval-083",
+      "split": "evaluation",
+      "category": "contradictory",
+      "query": "quale database è stato scelto a dicembre per il progetto?",
+      "scope": "project",
+      "relevant": [
+        "Il database principale del progetto è PostgreSQL (dicembre 2026)."
+      ]
+    },
+    {
+      "id": "eval-084",
+      "split": "evaluation",
+      "category": "ambiguous",
+      "query": "token",
+      "relevant": [
+        "Conosce l'autenticazione con token Bearer e la sicurezza delle API.",
+        "Le credenziali sono protette da token Bearer e autenticazione."
+      ]
+    },
+    {
+      "id": "eval-085",
+      "split": "evaluation",
+      "category": "ambiguous",
+      "query": "Cloudflare",
+      "relevant": [
+        "Il deploy avviene su Cloudflare Workers con D1."
+      ]
+    },
+    {
+      "id": "eval-086",
+      "split": "evaluation",
+      "category": "ambiguous",
+      "query": "database",
+      "scope": "project",
+      "relevant": [
+        "Il progetto usa PostgreSQL come database relazionale."
+      ]
+    },
+    {
+      "id": "eval-087",
+      "split": "evaluation",
+      "category": "ambiguous",
+      "query": "documentazione",
+      "relevant": [
+        "Scrive documentazione tecnica in italiano e inglese."
+      ]
+    },
+    {
+      "id": "eval-088",
+      "split": "evaluation",
+      "category": "negative",
+      "query": "ricetta della carbonara",
+      "relevant": []
+    },
+    {
+      "id": "eval-089",
+      "split": "evaluation",
+      "category": "negative",
+      "query": "previsioni del tempo a Roma domani",
+      "relevant": []
+    },
+    {
+      "id": "eval-090",
+      "split": "evaluation",
+      "category": "negative",
+      "query": "risultato della partita di calcio",
+      "relevant": []
+    },
+    {
+      "id": "eval-091",
+      "split": "evaluation",
+      "category": "negative",
+      "query": "hotel economico a Parigi",
+      "relevant": []
+    },
+    {
+      "id": "eval-092",
+      "split": "evaluation",
+      "category": "negative",
+      "query": "come imparare a suonare il pianoforte",
+      "relevant": []
+    },
+    {
+      "id": "eval-093",
+      "split": "evaluation",
+      "category": "negative",
+      "query": "prezzo del bitcoin oggi",
+      "relevant": []
+    },
+    {
+      "id": "eval-094",
+      "split": "evaluation",
+      "category": "negative",
+      "query": "ricetta della pizza margherita",
+      "relevant": []
+    },
+    {
+      "id": "eval-095",
+      "split": "evaluation",
+      "category": "negative",
+      "query": "orario dei treni per Firenze",
+      "relevant": []
+    },
+    {
+      "id": "eval-096",
+      "split": "evaluation",
+      "category": "negative",
+      "query": "miglior ristorante di sushi",
+      "relevant": []
+    },
+    {
+      "id": "eval-097",
+      "split": "evaluation",
+      "category": "negative",
+      "query": "PostgreSQL",
+      "scope": "personal",
+      "relevant": []
+    },
+    {
+      "id": "eval-098",
+      "split": "evaluation",
+      "category": "negative",
+      "query": "Kubernetes",
+      "scope": "personal",
+      "relevant": []
+    },
+    {
+      "id": "eval-099",
+      "split": "evaluation",
+      "category": "negative",
+      "query": "bge-m3",
+      "scope": "professional",
+      "relevant": []
+    },
+    {
+      "id": "eval-100",
+      "split": "evaluation",
+      "category": "negative",
+      "query": "vacanze al mare in agosto",
+      "relevant": []
+    }
+  ]
+}

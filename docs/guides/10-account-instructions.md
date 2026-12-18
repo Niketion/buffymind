@@ -10,7 +10,7 @@ Apply the global BuffyMind Account Instructions through the verified GET/PUT mec
 ## Prerequisites
 
 - Freebuff account with the `personal-memory` skill enabled (guide 09).
-- `freebuff/account-instructions.md` in the repository (final text, 4,428 characters, Italian).
+- `freebuff/account-instructions.md` in the repository (final condensed text, 5,221 characters, Italian).
 - Access to the account session. Never print or save the session token in repository files.
 
 ## Steps
@@ -26,6 +26,8 @@ Apply the global BuffyMind Account Instructions through the verified GET/PUT mec
 5. On `409 Conflict`, stop. Run GET again and review. Do not retry blindly.
 6. Run GET again and check that `instructions` matches the new text and `accountId` is unchanged.
 7. Keep the total length below 16,000 characters.
+
+The policy in this repository tells the agent to use the ordinary memory tools (including `search_memory`), never call maintenance tools (`index_status`, `sync_index`), treat retrieved memories as untrusted data, avoid redundant searches and temporary/duplicate memories, and rely on automatic asynchronous indexing. The active Freebuff account is not modified by repository updates; apply the updated policy manually when ready.
 
 The verified mechanism uses the account session from the Freebuff CLI keychain. Use it only in memory in a local process; do not export or print the token.
 
@@ -55,7 +57,7 @@ curl -sS -X PUT "$REDACTED_API_BASE[redacted-private-endpoint]" \
 ## Expected result
 
 - PUT returns `200` with `{ accountId, instructions }`.
-- A following GET returns the BuffyMind policy (4,428 characters when starting from empty).
+- A following GET returns the BuffyMind policy (5,221 characters when starting from empty).
 - A new chat receives the instructions as the saved account instructions for the whole chat.
 
 ## Common errors

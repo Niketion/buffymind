@@ -21,7 +21,8 @@ Remove BuffyMind from Freebuff and Cloudflare cleanly, after saving a memory exp
    - keep `expected` equal to the exact current text.
 5. Delete the Cloudflare Worker.
 6. Delete the Cloudflare D1 database.
-7. If desired, log out Wrangler or revoke the API token.
+7. Optional: delete the Vectorize index if you no longer need it (`npx wrangler vectorize delete buffymind-memory`). This is irreversible.
+8. If desired, log out Wrangler or revoke the API token.
 8. Local repository files can stay; do not commit backups or tokens.
 
 ## Commands
@@ -30,6 +31,7 @@ Remove BuffyMind from Freebuff and Cloudflare cleanly, after saving a memory exp
 cd server
 npx wrangler delete
 npx wrangler d1 delete buffymind-db
+npx wrangler vectorize delete buffymind-memory   # optional, irreversible
 npx wrangler logout
 ```
 

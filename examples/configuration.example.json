@@ -5,6 +5,15 @@
   "defaultScope": "personal",
   "scopes": ["personal", "professional", "project"],
   "tokenEnvVar": "BUFFYMIND_MCP_TOKEN",
+  "adminTokenEnvVar": "BUFFYMIND_MCP_ADMIN_TOKEN",
+  "search": {
+    "tool": "search_memory",
+    "defaultMode": "hybrid",
+    "modes": ["keyword", "semantic", "hybrid"],
+    "defaultLimit": 5,
+    "embeddingModel": "@cf/baai/bge-m3",
+    "embeddingDimensions": 1024
+  },
   "freebuff": {
     "skill": "personal-memory",
     "skillFile": "freebuff/skills/personal-memory/SKILL.md",

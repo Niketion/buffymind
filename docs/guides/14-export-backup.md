@@ -7,7 +7,7 @@ Export BuffyMind memory in JSONL format and keep regular backups.
 ## Prerequisites
 
 - BuffyMind Worker active and token available.
-- Node.js 20+ for the CLI script.
+- Node.js 22.19+ for the CLI script and tests.
 
 ## Steps
 
@@ -24,12 +24,16 @@ Export BuffyMind memory in JSONL format and keep regular backups.
 export BUFFYMIND_MCP_URL="https://<worker>/mcp"
 export BUFFYMIND_MCP_TOKEN="<token>"
 
+node scripts/buffymind.mjs export-all backups/
+# or one file at a time:
 node scripts/buffymind.mjs export personal backup-personal.jsonl
 node scripts/buffymind.mjs export professional backup-professional.jsonl
 node scripts/buffymind.mjs export project backup-project.jsonl
 
-wc -l backup-personal.jsonl
+wc -l backups/backup-personal.jsonl
 ```
+
+`export-all <directory>` writes `backup-personal.jsonl`, `backup-professional.jsonl` and `backup-project.jsonl`. FTS5, vector state and queues are derived indexes and are not exported: they are rebuilt from D1/JSONL after restore (guide 16).
 
 Through the MCP tool `export_memory`:
 

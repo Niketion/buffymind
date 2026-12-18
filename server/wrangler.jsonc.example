@@ -1,5 +1,26 @@
 // Copy this file to wrangler.jsonc and set database_id to your database ID.
 // Keep wrangler.jsonc out of Git if it contains real account identifiers.
+//
+// Semantic search (optional but enabled by default when bindings exist):
+//   npx wrangler vectorize create buffymind-memory --dimensions=1024 --metric=cosine
+// Remove the "ai" and "vectorize" blocks to run keyword-only search without
+// Workers AI or Vectorize. Set SEMANTIC_SEARCH_ENABLED to "false" to keep the
+// bindings but disable semantic search, embeddings and vector sync.
+//
+// Automatic indexing:
+//   - Memory writes run one bounded sync batch in ctx.waitUntil().
+//   - The Cron Trigger recovers pending, retrying and failed queue rows in
+//     bounded batches (respects leases; Free plan: max 5 triggers/account,
+//     minimum interval 1 minute, 10 ms CPU per scheduled run).
+//   - Remove the "triggers" block for keyword-only installations if you do not
+//     want to spend a Cron Trigger slot.
+//
+// Administration:
+//   - Set the secret MCP_ADMIN_TOKEN (npx wrangler secret put MCP_ADMIN_TOKEN).
+//     Maintenance tools index_status and sync_index are then visible only to
+//     requests authenticated with that token. The regular MCP_TOKEN does not
+//     expose them.
+//   - For a single-token setup, explicitly opt in with ADMIN_TOOLS_ENABLED="true".
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "buffymind",
@@ -9,12 +30,33 @@
   "observability": {
     "enabled": false
   },
+  "triggers": {
+    "crons": ["*/5 * * * *"]
+  },
+  "vars": {
+    "SEMANTIC_SEARCH_ENABLED": "true",
+    "SEMANTIC_MIN_SCORE": "0.35",
+    "SYNC_BATCH_SIZE": "10",
+    "CRON_BATCH_SIZE": "10",
+    "SYNC_MAX_ATTEMPTS": "8",
+    "VECTORIZE_VISIBILITY_WINDOW_MS": "60000",
+    "REBUILD_COOLDOWN_MS": "600000"
+  },
   "d1_databases": [
     {
       "binding": "DB",
       "database_name": "buffymind-db",
       "database_id": "REPLACE_WITH_YOUR_D1_DATABASE_ID",
       "migrations_dir": "migrations"
+    }
+  ],
+  "ai": {
+    "binding": "AI"
+  },
+  "vectorize": [
+    {
+      "binding": "VECTORIZE",
+      "index_name": "buffymind-memory"
     }
   ]
 }

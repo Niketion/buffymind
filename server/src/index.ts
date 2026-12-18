@@ -1,6 +1,7 @@
 import { McpServer } from "@modelcontextprotocol/server";
 import { createMcpHandler } from "agents/mcp/server";
 import { z } from "zod";
+import { loadConfig, type AppConfig, type AppEnv } from "./config";
 import {
   addObservations,
   createEntities,
@@ -16,11 +17,31 @@ import {
   toJsonl,
   type Scope,
 } from "./db";
+import { CloudflareEmbeddingProvider } from "./embeddings/cloudflare";
+import { consumeRebuildSlot, enqueueRebuildVectors, getIndexStatus, reconcileVectorState } from "./indexing/reindex";
+import { processVectorSync } from "./indexing/sync";
+import { searchMemory } from "./search/hybrid";
+import { SemanticSearchUnavailableError } from "./search/semantic";
+import {
+  addObservationsInputSchema,
+  createEntitiesInputSchema,
+  createRelationsInputSchema,
+  deleteEntitiesInputSchema,
+  deleteObservationsInputSchema,
+  deleteRelationsInputSchema,
+  exportMemoryInputSchema,
+  importMemoryInputSchema,
+  indexStatusInputSchema,
+  openNodesInputSchema,
+  readGraphInputSchema,
+  searchMemoryInputSchema,
+  searchNodesInputSchema,
+  syncIndexInputSchema,
+} from "./search/validation";
+import { createCloudflareVectorIndex } from "./search/vectorize";
 
-export interface Env {
-  DB: D1Database;
-  MCP_TOKEN?: string;
-}
+export type Env = AppEnv;
+type AuthRole = "member" | "admin";
 
 function text(value: unknown) {
   return {
@@ -28,35 +49,58 @@ function text(value: unknown) {
   };
 }
 
-function scopeOrDefault(scope: Scope | undefined): Scope {
-  return scope ?? "personal";
-}
-
 const scopeSchema = z.enum(SCOPES).describe("Memory scope: personal, professional or project. Writes default to personal; reads without scope cover all scopes.");
 
-const scopeOptional = scopeSchema.optional();
-const scopeWrite = scopeSchema.default("personal");
+function searchDependencies(env: Env, config: AppConfig) {
+  const semanticEnabled = config.semanticEnabled && Boolean(env.AI && env.VECTORIZE);
+  const embeddingProvider =
+    semanticEnabled && env.AI
+      ? new CloudflareEmbeddingProvider(env.AI, {
+          model: config.embeddingModel,
+          dimensions: config.embeddingDimensions,
+          timeoutMs: config.embeddingTimeoutMs,
+          batchSize: config.embeddingBatchSize,
+        })
+      : null;
+  const vectorIndex = semanticEnabled && env.VECTORIZE ? createCloudflareVectorIndex(env.VECTORIZE) : null;
+  return { semanticEnabled, embeddingProvider, vectorIndex };
+}
 
-function createServer(db: D1Database): McpServer {
+function scheduleVectorSync(env: Env, ctx: ExecutionContext, config: AppConfig, upsertLimit = config.syncBatchSize) {
+  if (!config.semanticEnabled || !env.AI || !env.VECTORIZE) return;
+  const { embeddingProvider, vectorIndex } = searchDependencies(env, config);
+  if (!embeddingProvider || !vectorIndex) return;
+  const task = processVectorSync({
+    db: env.DB,
+    vectorIndex,
+    embeddingProvider,
+    model: config.embeddingModel,
+    dimensions: config.embeddingDimensions,
+    schemaVersion: config.embeddingSchemaVersion,
+    maxAttempts: config.maxAttempts,
+    upsertLimit,
+    deleteLimit: config.deleteBatchSize,
+    vectorTimeoutMs: config.vectorizeTimeoutMs,
+  }).catch(() => {
+    // The persistent queue keeps the work for later retries; memory writes must not fail.
+  });
+  ctx.waitUntil(task);
+}
+
+function createServer(env: Env, ctx: ExecutionContext, role: AuthRole): McpServer {
+  const db = env.DB;
+  const config = loadConfig(env);
   const server = new McpServer({ name: "buffymind", version: "1.0.0" });
 
   server.registerTool(
     "create_entities",
     {
       description: "Create new entities with observations in the knowledge graph. Existing entities are skipped.",
-      inputSchema: z.object({
-        entities: z.array(
-          z.object({
-            name: z.string(),
-            entityType: z.string(),
-            observations: z.array(z.string()).optional(),
-          }),
-        ),
-        scope: scopeWrite,
-      }),
+      inputSchema: createEntitiesInputSchema,
     },
     async ({ entities, scope }) => {
       const created = await createEntities(db, scope, entities);
+      scheduleVectorSync(env, ctx, config);
       return text({ scope, created });
     },
   );
@@ -65,16 +109,7 @@ function createServer(db: D1Database): McpServer {
     "create_relations",
     {
       description: "Create relations between existing entities. Duplicates and missing entities are ignored.",
-      inputSchema: z.object({
-        relations: z.array(
-          z.object({
-            from: z.string(),
-            to: z.string(),
-            relationType: z.string(),
-          }),
-        ),
-        scope: scopeWrite,
-      }),
+      inputSchema: createRelationsInputSchema,
     },
     async ({ relations, scope }) => {
       const created = await createRelations(db, scope, relations);
@@ -86,18 +121,11 @@ function createServer(db: D1Database): McpServer {
     "add_observations",
     {
       description: "Add observations to existing entities. Duplicate observations are skipped.",
-      inputSchema: z.object({
-        observations: z.array(
-          z.object({
-            entityName: z.string(),
-            contents: z.array(z.string()),
-          }),
-        ),
-        scope: scopeWrite,
-      }),
+      inputSchema: addObservationsInputSchema,
     },
     async ({ observations, scope }) => {
       const results = await addObservations(db, scope, observations);
+      scheduleVectorSync(env, ctx, config);
       return text({ scope, results });
     },
   );
@@ -106,13 +134,11 @@ function createServer(db: D1Database): McpServer {
     "delete_entities",
     {
       description: "Delete entities with their observations and relations.",
-      inputSchema: z.object({
-        entityNames: z.array(z.string()),
-        scope: scopeWrite,
-      }),
+      inputSchema: deleteEntitiesInputSchema,
     },
     async ({ entityNames, scope }) => {
       const deleted = await deleteEntities(db, scope, entityNames);
+      scheduleVectorSync(env, ctx, config);
       return text(`Deleted entities (${scope}): ${deleted.join(", ")}`);
     },
   );
@@ -121,18 +147,11 @@ function createServer(db: D1Database): McpServer {
     "delete_observations",
     {
       description: "Delete specific observations from entities.",
-      inputSchema: z.object({
-        deletions: z.array(
-          z.object({
-            entityName: z.string(),
-            observations: z.array(z.string()),
-          }),
-        ),
-        scope: scopeWrite,
-      }),
+      inputSchema: deleteObservationsInputSchema,
     },
     async ({ deletions, scope }) => {
       const entities = await deleteObservations(db, scope, deletions);
+      scheduleVectorSync(env, ctx, config);
       return text(`Deleted observations from entities (${scope}): ${entities.join(", ")}`);
     },
   );
@@ -141,16 +160,7 @@ function createServer(db: D1Database): McpServer {
     "delete_relations",
     {
       description: "Delete specific relations.",
-      inputSchema: z.object({
-        relations: z.array(
-          z.object({
-            from: z.string(),
-            to: z.string(),
-            relationType: z.string(),
-          }),
-        ),
-        scope: scopeWrite,
-      }),
+      inputSchema: deleteRelationsInputSchema,
     },
     async ({ relations, scope }) => {
       const count = await deleteRelations(db, scope, relations);
@@ -162,7 +172,7 @@ function createServer(db: D1Database): McpServer {
     "read_graph",
     {
       description: "Read the knowledge graph. Without scope, returns all scopes.",
-      inputSchema: z.object({ scope: scopeOptional }),
+      inputSchema: readGraphInputSchema,
     },
     async ({ scope }) => text(await readGraph(db, scope)),
   );
@@ -171,22 +181,111 @@ function createServer(db: D1Database): McpServer {
     "search_nodes",
     {
       description: "Search entities, observations and relations by keyword. Without scope, searches all scopes.",
-      inputSchema: z.object({
-        query: z.string(),
-        scope: scopeOptional,
-      }),
+      inputSchema: searchNodesInputSchema,
     },
     async ({ query, scope }) => text(await searchNodes(db, scope, query)),
   );
 
   server.registerTool(
+    "search_memory",
+    {
+      description:
+        "Search relevant memory observations. Modes: keyword (FTS5 + BM25), semantic (Workers AI embeddings + Vectorize cosine similarity), hybrid (RRF fusion, default). Returns observation id, text, entity, scope, rank, relevance score and retrieval method. Without scope, searches all scopes. Hybrid automatically falls back to keyword search when semantic search is unavailable.",
+      inputSchema: searchMemoryInputSchema,
+    },
+    async (input) => {
+      const dependencies = searchDependencies(env, config);
+      try {
+        const result = await searchMemory(
+          {
+            db,
+            semanticEnabled: dependencies.semanticEnabled,
+            embeddingProvider: dependencies.embeddingProvider,
+            vectorIndex: dependencies.vectorIndex,
+            minScore: config.semanticMinScore,
+            vectorizeTimeoutMs: config.vectorizeTimeoutMs,
+            rrfK: config.rrfK,
+            schemaVersion: config.embeddingSchemaVersion,
+          },
+          input,
+        );
+        return text(result);
+      } catch (error) {
+        if (error instanceof SemanticSearchUnavailableError) {
+          throw new Error(`Semantic search unavailable: ${error.message}`);
+        }
+        throw error;
+      }
+    },
+  );
+
+  // Maintenance tools are not exposed to the regular memory token unless an
+  // explicit admin configuration grants it. This prevents an AI agent from
+  // triggering rebuilds or large sync batches by accident.
+  if (role === "admin") {
+    server.registerTool(
+      "index_status",
+      {
+        description:
+          "Administrative tool. Report semantic index status: counts, timestamps, retry/exhausted jobs, model and schema version. Returns counts only, never memory content.",
+        inputSchema: indexStatusInputSchema,
+      },
+      async ({ scope }) => text(await getIndexStatus(db, config, scope)),
+    );
+
+    server.registerTool(
+      "sync_index",
+      {
+        description:
+          "Administrative tool. Process pending vector index work in bounded batches (default limit 10). Use rebuild=true to re-enqueue all observations of a scope (or all scopes) for re-embedding, for example after a model change or index recreation. Does not modify memory content.",
+        inputSchema: syncIndexInputSchema,
+      },
+      async ({ scope, limit, rebuild, retryExhausted }) => {
+        const dependencies = searchDependencies(env, config);
+        if (!dependencies.semanticEnabled || !dependencies.embeddingProvider || !dependencies.vectorIndex) {
+          const status = await getIndexStatus(db, config, scope);
+          return text({
+            enabled: false,
+            message:
+              "Semantic indexing is disabled. Configure the AI and VECTORIZE bindings and keep SEMANTIC_SEARCH_ENABLED enabled.",
+            summary: null,
+            status,
+          });
+        }
+        if (rebuild) {
+          const slot = await consumeRebuildSlot(db, scope, config.rebuildCooldownMs);
+          if (!slot.allowed) {
+            throw new Error(
+              `Rebuild rate limited for this scope. Retry after ${slot.retryAfterSeconds} seconds.`,
+            );
+          }
+          await enqueueRebuildVectors(db, { scope });
+        }
+        const summary = await processVectorSync({
+          db,
+          vectorIndex: dependencies.vectorIndex,
+          embeddingProvider: dependencies.embeddingProvider,
+          model: config.embeddingModel,
+          dimensions: config.embeddingDimensions,
+          schemaVersion: config.embeddingSchemaVersion,
+          maxAttempts: config.maxAttempts,
+          scope,
+          upsertLimit: limit,
+          deleteLimit: config.deleteBatchSize,
+          vectorTimeoutMs: config.vectorizeTimeoutMs,
+          retryExhausted: retryExhausted === true,
+        });
+        const status = await getIndexStatus(db, config, scope);
+        return text({ enabled: true, rebuild, summary, status });
+      },
+    );
+  }
+
+  server.registerTool(
     "open_nodes",
     {
       description: "Open specific entities by name with their observations and relations.",
-      inputSchema: z.object({
-        names: z.array(z.string()),
-        scope: scopeOptional,
-      }),
+      inputSchema: openNodesInputSchema,
     },
     async ({ names, scope }) => text(await openNodes(db, scope, names)),
   );
@@ -195,7 +294,7 @@ function createServer(db: D1Database): McpServer {
     "export_memory",
     {
       description: "Export the memory scope as JSONL in @modelcontextprotocol/server-memory format.",
-      inputSchema: z.object({ scope: scopeWrite }),
+      inputSchema: exportMemoryInputSchema,
     },
     async ({ scope }) => text(toJsonl(await readGraph(db, scope))),
   );
@@ -204,14 +303,11 @@ function createServer(db: D1Database): McpServer {
     "import_memory",
     {
       description: "Import JSONL in @modelcontextprotocol/server-memory format into a scope. Deduplicates with merge; replace clears the scope first.",
-      inputSchema: z.object({
-        jsonl: z.string(),
-        scope: scopeWrite,
-        mode: z.enum(["merge", "replace"]).default("merge"),
-      }),
+      inputSchema: importMemoryInputSchema,
     },
     async ({ jsonl, scope, mode }) => {
       const result = await importJsonl(db, scope, jsonl, mode);
+      scheduleVectorSync(env, ctx, config);
       return text({ scope, mode, ...result });
     },
   );
@@ -219,14 +315,7 @@ function createServer(db: D1Database): McpServer {
   return server;
 }
 
-async function authorize(request: Request, env: Env): Promise<boolean> {
-  const expected = env.MCP_TOKEN;
-  if (!expected) return false;
-  const header = request.headers.get("Authorization") ?? "";
-  const match = /^Bearer\s+(.+)$/i.exec(header);
-  if (!match) return false;
-  const provided = match[1].trim();
-  if (!provided) return false;
+async function tokenEquals(provided: string, expected: string): Promise<boolean> {
   const encoder = new TextEncoder();
   const [providedHash, expectedHash] = await Promise.all([
     crypto.subtle.digest("SHA-256", encoder.encode(provided)),
@@ -239,11 +328,30 @@ async function authorize(request: Request, env: Env): Promise<boolean> {
   return diff === 0;
 }
 
+async function authorize(request: Request, env: Env): Promise<AuthRole | null> {
+  const expected = env.MCP_TOKEN;
+  if (!expected) return null;
+  const header = request.headers.get("Authorization") ?? "";
+  const match = /^Bearer\s+(.+)$/i.exec(header);
+  if (!match) return null;
+  const provided = match[1].trim();
+  if (!provided) return null;
+  if (env.MCP_ADMIN_TOKEN && (await tokenEquals(provided, env.MCP_ADMIN_TOKEN))) {
+    return "admin";
+  }
+  if (await tokenEquals(provided, expected)) {
+    const adminFlag = env.ADMIN_TOOLS_ENABLED?.trim().toLowerCase();
+    return adminFlag === "true" ? "admin" : "member";
+  }
+  return null;
+}
+
 export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const { pathname } = new URL(request.url);
     if (pathname !== "/mcp") return new Response("Not found", { status: 404 });
-    if (!(await authorize(request, env))) {
+    const role = await authorize(request, env);
+    if (!role) {
       return new Response(JSON.stringify({ error: "unauthorized" }), {
         status: 401,
         headers: {
@@ -252,7 +360,44 @@ export default {
         },
       });
     }
-    const handler = createMcpHandler(() => createServer(env.DB), { route: "/mcp" });
+    const handler = createMcpHandler(() => createServer(env, ctx, role), { route: "/mcp" });
     return handler(request, env, ctx);
+  },
+
+  /**
+   * Cron Trigger handler. Recovers pending, retrying and stale vector index
+   * work in bounded batches. Claim leases prevent overlapping runs from
+   * processing the same rows; the persistent D1 queues remain the source of
+   * truth. Keyword search and memory writes never depend on this handler.
+   */
+  async scheduled(_controller: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
+    const config = loadConfig(env);
+    if (!config.semanticEnabled) return;
+    const { embeddingProvider, vectorIndex } = searchDependencies(env, config);
+    if (!embeddingProvider || !vectorIndex) return;
+    const task = (async () => {
+      await reconcileVectorState(env.DB, {
+        model: config.embeddingModel,
+        dimensions: config.embeddingDimensions,
+        schemaVersion: config.embeddingSchemaVersion,
+        limit: config.cronBatchSize * 2,
+      });
+      await processVectorSync({
+        db: env.DB,
+        vectorIndex,
+        embeddingProvider,
+        model: config.embeddingModel,
+        dimensions: config.embeddingDimensions,
+        schemaVersion: config.embeddingSchemaVersion,
+        maxAttempts: config.maxAttempts,
+        upsertLimit: config.cronBatchSize,
+        deleteLimit: config.deleteBatchSize,
+        vectorTimeoutMs: config.vectorizeTimeoutMs,
+      });
+    })().catch(() => {
+      // Keep the cron invocation quiet; pending work stays in D1 for the next run.
+    });
+    ctx.waitUntil(task);
+    await task;
   },
 };
