@@ -1,5 +1,10 @@
 import type { EmbeddingProvider } from "../embeddings/provider";
-import { keywordSearch } from "./keyword";
+import {
+  extractSignificantKeywordTerms,
+  keywordSearch,
+  keywordTermMatchesText,
+  type KeywordQueryTerm,
+} from "./keyword";
 import { reciprocalRankFusion } from "./ranking";
 import { semanticSearch, SemanticSearchUnavailableError } from "./semantic";
 import type {
@@ -18,6 +23,21 @@ export interface SearchDependencies {
   vectorizeTimeoutMs: number;
   rrfK: number;
   schemaVersion?: string;
+}
+
+function gateKeywordResultsForHybrid(
+  results: SearchResultItem[],
+  query: string,
+): SearchResultItem[] {
+  const terms = extractSignificantKeywordTerms(query);
+  // Single-token queries and exact identifiers keep their native keyword behavior.
+  if (terms.length < 2) return results;
+  return results.filter((item) => {
+    const text = `${item.entityName} ${item.content}`;
+    const matched = terms.filter((term: KeywordQueryTerm) => keywordTermMatchesText(term, text));
+    if (matched.length >= 2) return true;
+    return matched.some((term) => term.isIdentifier);
+  });
 }
 
 function response(
@@ -112,9 +132,13 @@ export async function searchMemory(
     });
   }
 
+  // Hybrid fusion requires a stricter keyword match for multi-token queries.
+  // A single common term in OR must not leak false positives when semantic
+  // search returned nothing, nor outrank a strong semantic result.
+  const gatedKeywordResults = gateKeywordResultsForHybrid(keywordResults, query);
   const fused = reciprocalRankFusion(
     {
-      keyword: keywordResults.map((item) => ({ rank: item.rank, item, score: item.score })),
+      keyword: gatedKeywordResults.map((item) => ({ rank: item.rank, item, score: item.score })),
       semantic: semanticResults.map((item) => ({ rank: item.rank, item, score: item.score })),
     },
     {

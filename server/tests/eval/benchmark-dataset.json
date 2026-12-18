@@ -645,7 +645,7 @@
       "scope": "personal",
       "relevant": []
     },
-    {
+        {
       "id": "cal-036",
       "split": "calibration",
       "category": "negative",
@@ -653,6 +653,192 @@
       "scope": "project",
       "relevant": []
     },
+    {
+      "id": "cal-037",
+      "split": "calibration",
+      "category": "negative",
+      "query": "progetto di ristrutturazione della cucina",
+      "relevant": []
+    },
+    {
+      "id": "cal-038",
+      "split": "calibration",
+      "category": "negative",
+      "query": "sistema immunitario e alimentazione",
+      "relevant": []
+    },
+    {
+      "id": "cal-039",
+      "split": "calibration",
+      "category": "negative",
+      "query": "database delle ricette regionali",
+      "relevant": []
+    },
+    {
+      "id": "cal-040",
+      "split": "calibration",
+      "category": "negative",
+      "query": "sistema solare e pianeti",
+      "relevant": []
+    },
+    {
+      "id": "cal-041",
+      "split": "calibration",
+      "category": "negative",
+      "query": "progetto grafico per un logo aziendale",
+      "relevant": []
+    },
+    {
+      "id": "cal-042",
+      "split": "calibration",
+      "category": "negative",
+      "query": "database clienti di un negozio online",
+      "relevant": []
+    },
+    {
+      "id": "cal-043",
+      "split": "calibration",
+      "category": "negative",
+      "query": "come configurare il router Wi-Fi di casa",
+      "relevant": []
+    },
+    {
+      "id": "cal-044",
+      "split": "calibration",
+      "category": "negative",
+      "query": "migliore offerta fibra ottica",
+      "relevant": []
+    },
+    {
+      "id": "cal-045",
+      "split": "calibration",
+      "category": "negative",
+      "query": "ricetta della lasagna tradizionale",
+      "relevant": []
+    },
+    {
+      "id": "cal-046",
+      "split": "calibration",
+      "category": "negative",
+      "query": "volo aereo per Barcellona",
+      "relevant": []
+    },
+    {
+      "id": "cal-047",
+      "split": "calibration",
+      "category": "negative",
+      "query": "come allenarsi per una maratona",
+      "relevant": []
+    },
+    {
+      "id": "cal-048",
+      "split": "calibration",
+      "category": "negative",
+      "query": "consiglio per un regalo di Natale",
+      "relevant": []
+    },
+    {
+      "id": "cal-049",
+      "split": "calibration",
+      "category": "negative",
+      "query": "previsioni meteo a Milano domani",
+      "relevant": []
+    },
+    {
+      "id": "cal-050",
+      "split": "calibration",
+      "category": "negative",
+      "query": "orari di apertura della farmacia",
+      "relevant": []
+    },
+    {
+      "id": "cal-051",
+      "split": "calibration",
+      "category": "negative",
+      "query": "ricetta del tiramisù",
+      "relevant": []
+    },
+    {
+      "id": "cal-052",
+      "split": "calibration",
+      "category": "negative",
+      "query": "sistema operativo per computer datati",
+      "relevant": []
+    },
+    {
+      "id": "cal-053",
+      "split": "calibration",
+      "category": "negative",
+      "query": "progetto di legge sul lavoro",
+      "relevant": []
+    },
+    {
+      "id": "cal-054",
+      "split": "calibration",
+      "category": "negative",
+      "query": "come cambiare una gomma dell'auto",
+      "relevant": []
+    },
+    {
+      "id": "cal-055",
+      "split": "calibration",
+      "category": "negative",
+      "query": "voli low cost per Madrid",
+      "relevant": []
+    },
+    {
+      "id": "cal-056",
+      "split": "calibration",
+      "category": "negative",
+      "query": "consigli per la dichiarazione dei redditi",
+      "relevant": []
+    },
+    {
+      "id": "cal-057",
+      "split": "calibration",
+      "category": "negative",
+      "query": "migliore app per imparare il francese",
+      "relevant": []
+    },
+    {
+      "id": "cal-058",
+      "split": "calibration",
+      "category": "negative",
+      "query": "prezzo dei biglietti del cinema",
+      "relevant": []
+    },
+    {
+      "id": "cal-059",
+      "split": "calibration",
+      "category": "negative",
+      "query": "sistema di sicurezza per la casa",
+      "relevant": []
+    },
+    {
+      "id": "cal-060",
+      "split": "calibration",
+      "category": "negative",
+      "query": "Redis in configurazione personale",
+      "scope": "personal",
+      "relevant": []
+    },
+    {
+      "id": "cal-061",
+      "split": "calibration",
+      "category": "negative",
+      "query": "PostgreSQL in configurazione professionale",
+      "scope": "professional",
+      "relevant": []
+    },
+    {
+      "id": "cal-062",
+      "split": "calibration",
+      "category": "negative",
+      "query": "Allergia alle arachidi nel progetto",
+      "scope": "project",
+      "relevant": []
+    },
+
     {
       "id": "eval-001",
       "split": "evaluation",

@@ -81,6 +81,7 @@ function scheduleVectorSync(env: Env, ctx: ExecutionContext, config: AppConfig, 
     upsertLimit,
     deleteLimit: config.deleteBatchSize,
     vectorTimeoutMs: config.vectorizeTimeoutMs,
+    visibilityWindowMs: config.visibilityWindowMs,
   }).catch(() => {
     // The persistent queue keeps the work for later retries; memory writes must not fail.
   });
@@ -273,6 +274,7 @@ function createServer(env: Env, ctx: ExecutionContext, role: AuthRole): McpServe
           upsertLimit: limit,
           deleteLimit: config.deleteBatchSize,
           vectorTimeoutMs: config.vectorizeTimeoutMs,
+          visibilityWindowMs: config.visibilityWindowMs,
           retryExhausted: retryExhausted === true,
         });
         const status = await getIndexStatus(db, config, scope);
@@ -415,6 +417,7 @@ export default {
         upsertLimit: config.cronBatchSize,
         deleteLimit: config.deleteBatchSize,
         vectorTimeoutMs: config.vectorizeTimeoutMs,
+        visibilityWindowMs: config.visibilityWindowMs,
       });
     })().catch(() => {
       // Keep the cron invocation quiet; pending work stays in D1 for the next run.

@@ -15,7 +15,7 @@ Reference file: `server/wrangler.jsonc.example`.
 | `d1_databases[0].binding` | `DB` | used by code as `env.DB` |
 | `d1_databases[0].database_name` | `buffymind-db` | D1 database name |
 | `d1_databases[0].database_id` | `<real ID>` | copy from `wrangler d1 create`; do not commit if not needed |
-| `d1_databases[0].migrations_dir` | `migrations` | migration folder (`0001`, `0002`, `0003`) |
+| `d1_databases[0].migrations_dir` | `migrations` | migration folder (`0001`–`0006`) |
 | `ai.binding` | `AI` | Workers AI binding; optional, enables embeddings |
 | `vectorize[0].binding` | `VECTORIZE` | Vectorize binding; optional, enables semantic search |
 | `vectorize[0].index_name` | `buffymind-memory` | Vectorize index name (dimensions `1024`, metric `cosine`) |
@@ -39,14 +39,14 @@ Set these as Worker `vars` in `wrangler.jsonc` or in the Cloudflare dashboard. N
 | `ADMIN_TOOLS_ENABLED` | unset | Set to `"true"` only for a single-token deployment: grants maintenance tools to `MCP_TOKEN` when `MCP_ADMIN_TOKEN` is not used. Recommended: leave unset and use a separate `MCP_ADMIN_TOKEN` |
 | `EMBEDDING_MODEL` | `@cf/baai/bge-m3` | Workers AI embedding model ID; changing it requires reindexing (automatic detection/reconciliation or `sync_index --rebuild`) |
 | `EMBEDDING_DIMENSIONS` | `1024` | Must match the Vectorize index dimensions (1–4096) |
-| `SEMANTIC_MIN_SCORE` | `0.35` | Minimum cosine similarity for semantic results (`0..1`). Not yet calibrated on real BGE-M3; validate on staging |
+| `SEMANTIC_MIN_SCORE` | `0.50` | Minimum cosine similarity for semantic results (`0..1`). Calibrated on the real BGE-M3 staging benchmark with 30 negative calibration queries; validate again on your own data |
 | `EMBEDDING_TIMEOUT_MS` | `8000` | Workers AI call timeout (`500..60000`) |
 | `VECTORIZE_TIMEOUT_MS` | `5000` | Vectorize call timeout (`500..60000`) |
 | `EMBEDDING_BATCH_SIZE` | `16` | Texts per Workers AI request (`1..100`) |
 | `SYNC_BATCH_SIZE` | `10` | Upsert rows per background `waitUntil` sync batch after a write tool (`1..50`) |
 | `CRON_BATCH_SIZE` | `10` | Upsert rows processed per Cron Trigger invocation (`1..50`); deletes batch is up to 100 |
 | `SYNC_MAX_ATTEMPTS` | `8` | Attempts before a queue row is marked exhausted (kept in D1, shown in status, retry with `sync_index { retryExhausted: true }`) |
-| `VECTORIZE_VISIBILITY_WINDOW_MS` | `60000` | Window used by `index_status.pendingVisibility` to count recently accepted vectors (`0..3600000`) |
+| `VECTORIZE_VISIBILITY_WINDOW_MS` | `180000` | Window used by `index_status.pendingVisibility` to count recently accepted vectors (`0..3600000`). Covers the observed Vectorize visibility lag (180 s) |
 | `REBUILD_COOLDOWN_MS` | `600000` | Minimum interval between `rebuild: true` requests per scope (`0` disables; max 24 h) |
 
 Invalid numeric values fall back to defaults or are clamped to the documented range.

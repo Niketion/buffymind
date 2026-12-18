@@ -23,8 +23,55 @@ const STOPWORDS = new Set([
   "tell", "show", "find",
 ]);
 
+export interface KeywordQueryTerm {
+  text: string;
+  normalized: string;
+  subtokens: string[];
+  isIdentifier: boolean;
+}
+
 export function extractKeywordTerms(query: string): string[] {
   return query.match(TOKEN_PATTERN) ?? [];
+}
+
+function normalizeKeywordText(value: string): string {
+  return value.toLowerCase().normalize("NFD").replace(/\p{Diacritic}/gu, "");
+}
+
+function tokenizeForMatch(value: string): string[] {
+  return normalizeKeywordText(value).match(/[\p{L}\p{N}]+/gu) ?? [];
+}
+
+function isIdentifierTerm(term: string): boolean {
+  return /[._\-/]|\d|[a-z][A-Z]|^[A-Z]{2,}$/.test(term);
+}
+
+/**
+ * Returns the deduplicated significant query terms used by hybrid gating.
+ * Matching mirrors the FTS5 unicode61 tokenizer (case and diacritics folded,
+ * punctuation and separators split into phrase tokens).
+ */
+export function extractSignificantKeywordTerms(query: string): KeywordQueryTerm[] {
+  const selected = extractKeywordTerms(query).filter((term) => {
+    const lower = term.toLowerCase();
+    return lower.length > 1 && !STOPWORDS.has(lower);
+  });
+  const seen = new Set<string>();
+  const terms: KeywordQueryTerm[] = [];
+  for (const term of selected) {
+    const normalized = normalizeKeywordText(term);
+    if (seen.has(normalized)) continue;
+    seen.add(normalized);
+    const subtokens = tokenizeForMatch(term);
+    if (subtokens.length === 0) continue;
+    terms.push({ text: term, normalized, subtokens, isIdentifier: isIdentifierTerm(term) });
+  }
+  return terms;
+}
+
+export function keywordTermMatchesText(term: KeywordQueryTerm, text: string): boolean {
+  const candidateTokens = new Set(tokenizeForMatch(text));
+  return term.subtokens.every((token) => candidateTokens.has(token));
 }
 
 /**

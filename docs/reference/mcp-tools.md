@@ -219,7 +219,7 @@ Output:
 
 ```json
 {
-  "semantic": { "enabled": true, "bindingsPresent": true, "minScore": 0.35 },
+  "semantic": { "enabled": true, "bindingsPresent": true, "minScore": 0.50 },
   "model": "@cf/baai/bge-m3",
   "dimensions": 1024,
   "schemaVersion": "v1",
@@ -231,6 +231,7 @@ Output:
   "retryingUpserts": 0,
   "exhaustedUpserts": 0,
   "pendingDeletes": 0,
+  "pendingTombstones": 0,
   "retryingDeletes": 0,
   "exhaustedDeletes": 0,
   "oldestPendingAgeSeconds": 42,
@@ -242,7 +243,7 @@ Output:
 ```
 
 - `indexed` means Vectorize accepted the upsert and D1 state was recorded, not that the vector is already proven queryable (Vectorize is eventually consistent).
-- `pendingVisibility` counts vectors recorded within `VECTORIZE_VISIBILITY_WINDOW_MS` (default 60 s).
+- `pendingVisibility` counts vectors recorded within `VECTORIZE_VISIBILITY_WINDOW_MS` (default 180 s).
 - `exhaustedUpserts` / `exhaustedDeletes` count rows that reached `SYNC_MAX_ATTEMPTS`; they stay in D1 and can be retried explicitly.
 - `state`: `disabled`, `ready`, `indexing`, `retrying`, `degraded`.
 

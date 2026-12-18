@@ -35,11 +35,13 @@
   },
   "vars": {
     "SEMANTIC_SEARCH_ENABLED": "true",
-    "SEMANTIC_MIN_SCORE": "0.35",
+    // Calibrated on the real BGE-M3 staging benchmark.
+    "SEMANTIC_MIN_SCORE": "0.50",
     "SYNC_BATCH_SIZE": "10",
     "CRON_BATCH_SIZE": "10",
     "SYNC_MAX_ATTEMPTS": "8",
-    "VECTORIZE_VISIBILITY_WINDOW_MS": "60000",
+    // Covers the observed Vectorize visibility lag (180 s).
+    "VECTORIZE_VISIBILITY_WINDOW_MS": "180000",
     "REBUILD_COOLDOWN_MS": "600000"
   },
   "d1_databases": [

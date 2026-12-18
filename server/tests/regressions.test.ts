@@ -181,6 +181,48 @@ describe("P0 regression: late vector mutations after timeout", () => {
     expect(semantic.results[0]?.content).toContain("PostgreSQL");
     testDb.close();
   });
+
+  it("does not close a tombstone from two confirmations before the Vectorize visibility window", async () => {
+    const testDb = new TestD1();
+    const db = testDb.asD1();
+    const provider = new FakeEmbeddingProvider();
+    const vector = new FakeVectorIndex(); // Vectorize reports the vector as absent.
+    const createdAt = "2026-12-18T10:00:00.000Z";
+    testDb.run(
+      `INSERT INTO vector_tombstones
+         (vector_id, scope, observation_id, content_hash, attempts, confirmations, claim_token, locked_until, last_error, settled_at, verify_after, created_at, updated_at)
+       VALUES ('obs-1', 'project', NULL, NULL, 0, 0, NULL, NULL, NULL, NULL, ?, ?, ?)`,
+      createdAt,
+      createdAt,
+      createdAt,
+    );
+    let current = Date.parse(createdAt);
+    const options = {
+      db,
+      vectorIndex: vector,
+      embeddingProvider: provider,
+      model: provider.model,
+      dimensions: provider.dimensions,
+      retryBaseMs: 0,
+      now: () => new Date(current),
+    };
+
+    current = Date.parse(createdAt) + 180_000;
+    await processVectorSync(options);
+    current += 1000;
+    await processVectorSync(options);
+    const pending = testDb.query<{ confirmations: number; settled_at: string | null }>(
+      "SELECT confirmations, settled_at FROM vector_tombstones",
+    );
+    expect(pending).toHaveLength(1);
+    expect(Number(pending[0].confirmations)).toBe(2);
+    expect(pending[0].settled_at).toBeNull();
+
+    current = Date.parse(createdAt) + 15 * 60_000 + 1;
+    await processVectorSync(options);
+    expect(testDb.query("SELECT COUNT(*) AS n FROM vector_tombstones")[0]).toEqual({ n: 0 });
+    testDb.close();
+  });
 });
 
 describe("P1 regression: entity type changes reindex observations", () => {
@@ -316,6 +358,40 @@ describe("P1 regression: retry exhaustion resets on new modifications", () => {
     expect(recovered.upserts).toBe(1);
     expect(recovered.pendingUpserts).toBe(0);
     expect(vector.countVectors()).toBe(1);
+    testDb.close();
+  });
+
+  it("does not reset an exhausted job on a no-op observation update", async () => {
+    const testDb = new TestD1();
+    const db = testDb.asD1();
+    const provider = new FakeEmbeddingProvider();
+    provider.failEmbed = true;
+    const vector = new FakeVectorIndex();
+    await createEntities(db, "project", [
+      { name: "BuffyMind", entityType: "project", observations: ["Il progetto usa PostgreSQL."] },
+    ]);
+    await processVectorSync({
+      db,
+      vectorIndex: vector,
+      embeddingProvider: provider,
+      model: provider.model,
+      dimensions: provider.dimensions,
+      retryBaseMs: 0,
+      maxAttempts: 1,
+      now: () => new Date("2026-12-18T10:00:00.000Z"),
+    });
+    const before = testDb.query<{ attempts: number; exhausted_at: string | null; last_error: string | null }>(
+      "SELECT attempts, exhausted_at, last_error FROM vector_outbox WHERE observation_id = 1",
+    )[0];
+    expect(before.attempts).toBe(1);
+    expect(before.exhausted_at).not.toBeNull();
+
+    testDb.run("UPDATE observations SET content = content WHERE id = 1");
+
+    const after = testDb.query<{ attempts: number; exhausted_at: string | null; last_error: string | null }>(
+      "SELECT attempts, exhausted_at, last_error FROM vector_outbox WHERE observation_id = 1",
+    )[0];
+    expect(after).toEqual(before);
     testDb.close();
   });
 

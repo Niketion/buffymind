@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { createEntities, addObservations, deleteObservations, importJsonl } from "../src/db";
+import { processVectorSync } from "../src/indexing/sync";
+import { searchMemory, type SearchDependencies } from "../src/search/hybrid";
 import { buildFtsMatchQuery, keywordSearch } from "../src/search/keyword";
 import { TestD1 } from "./helpers/d1";
+import { FakeEmbeddingProvider } from "./helpers/fakeEmbeddingProvider";
+import { FakeVectorIndex } from "./helpers/fakeVectorIndex";
 
 describe("FTS5 keyword search", () => {
   it("builds a quoted OR query and removes stopwords", () => {
@@ -136,6 +140,158 @@ describe("FTS5 keyword search", () => {
     );
     expect(await keywordSearch(db, { query: "Redis", limit: 5 })).toEqual([]);
     expect(await keywordSearch(db, { query: "Vectorize", limit: 5 })).toHaveLength(1);
+    testDb.close();
+  });
+});
+
+describe("hybrid keyword gating", () => {
+  function deps(
+    db: D1Database,
+    provider: FakeEmbeddingProvider,
+    vector: FakeVectorIndex,
+    minScore = 0.45,
+  ): SearchDependencies {
+    return {
+      db,
+      semanticEnabled: true,
+      embeddingProvider: provider,
+      vectorIndex: vector,
+      minScore,
+      vectorizeTimeoutMs: 1000,
+      rrfK: 60,
+    };
+  }
+
+  it("drops single-term keyword matches for negative multi-token queries when semantic is empty", async () => {
+    const testDb = new TestD1();
+    const db = testDb.asD1();
+    await createEntities(db, "project", [
+      {
+        name: "BuffyMind",
+        entityType: "project",
+        observations: [
+          "Il progetto usa PostgreSQL come database relazionale.",
+          "Il sistema di backup usa Redis per la cache.",
+        ],
+      },
+    ]);
+    const provider = new FakeEmbeddingProvider();
+    const vector = new FakeVectorIndex(); // No indexed vectors: semantic results are [].
+    const searchDeps = deps(db, provider, vector);
+
+    for (const query of ["progetto ricetta cioccolato", "progetto sistema"]) {
+      const hybrid = await searchMemory(searchDeps, {
+        query,
+        scope: "project",
+        mode: "hybrid",
+        limit: 5,
+      });
+      expect(hybrid.usedMode).toBe("hybrid");
+      expect(hybrid.results).toEqual([]);
+    }
+
+    // Pure keyword mode keeps the OR/BM25 behavior.
+    const keyword = await searchMemory(searchDeps, {
+      query: "progetto ricetta cioccolato",
+      scope: "project",
+      mode: "keyword",
+      limit: 5,
+    });
+    expect(keyword.results).toHaveLength(1);
+
+    // Fallback without semantic bindings keeps the keyword behavior.
+    const fallback = await searchMemory(
+      { ...searchDeps, semanticEnabled: false, embeddingProvider: null, vectorIndex: null },
+      { query: "progetto ricetta cioccolato", scope: "project", mode: "hybrid", limit: 5 },
+    );
+    expect(fallback.usedMode).toBe("keyword");
+    expect(fallback.fallback).toBe(true);
+    expect(fallback.results).toHaveLength(1);
+    testDb.close();
+  });
+
+  it("keeps single-token and exact identifier matches", async () => {
+    const testDb = new TestD1();
+    const db = testDb.asD1();
+    await createEntities(db, "project", [
+      {
+        name: "BuffyMind",
+        entityType: "project",
+        observations: [
+          "Il progetto usa PostgreSQL come database relazionale.",
+          "Le operazioni sync_index richiedono MCP_ADMIN_TOKEN.",
+          "Il modello bge-m3 genera embedding a 1024 dimensioni.",
+        ],
+      },
+    ]);
+    const provider = new FakeEmbeddingProvider();
+    const vector = new FakeVectorIndex();
+    const searchDeps = deps(db, provider, vector);
+
+    for (const query of ["PostgreSQL", "sync_index", "bge-m3"]) {
+      const response = await searchMemory(searchDeps, {
+        query,
+        scope: "project",
+        mode: "hybrid",
+        limit: 5,
+      });
+      expect(response.usedMode).toBe("hybrid");
+      expect(response.results.length).toBeGreaterThan(0);
+    }
+
+    const identifierWithExtraTerm = await searchMemory(searchDeps, {
+      query: "errore sync_index",
+      scope: "project",
+      mode: "hybrid",
+      limit: 5,
+    });
+    expect(identifierWithExtraTerm.results[0]?.content).toContain("sync_index");
+    testDb.close();
+  });
+
+  it("preserves positive multi-token recall and keeps weak keyword matches below semantic results", async () => {
+    const testDb = new TestD1();
+    const db = testDb.asD1();
+    await createEntities(db, "project", [
+      {
+        name: "BuffyMind",
+        entityType: "project",
+        observations: [
+          "Il progetto usa PostgreSQL come database relazionale.",
+          "Il progetto è attivo.",
+          "La ricerca semantica usa embedding vettoriali con Vectorize.",
+        ],
+      },
+    ]);
+    const provider = new FakeEmbeddingProvider();
+    const vector = new FakeVectorIndex();
+    await processVectorSync({
+      db,
+      vectorIndex: vector,
+      embeddingProvider: provider,
+      model: provider.model,
+      dimensions: provider.dimensions,
+      retryBaseMs: 0,
+    });
+    const searchDeps = deps(db, provider, vector);
+
+    const positive = await searchMemory(searchDeps, {
+      query: "database relazionale PostgreSQL",
+      scope: "project",
+      mode: "hybrid",
+      limit: 5,
+    });
+    expect(positive.results.some((item) => item.content.includes("PostgreSQL"))).toBe(true);
+
+    const semanticFirst = await searchMemory(searchDeps, {
+      query: "progetto similarità",
+      scope: "project",
+      mode: "hybrid",
+      limit: 5,
+    });
+    expect(semanticFirst.results.length).toBeGreaterThan(0);
+    expect(semanticFirst.results[0]?.content).toContain("vettoriali");
+    expect(semanticFirst.results.some((item) => item.content === "Il progetto è attivo.")).toBe(false);
     testDb.close();
   });
 });

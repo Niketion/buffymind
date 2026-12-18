@@ -671,7 +671,7 @@ describe("hardening: concurrency, fencing and consistency", () => {
     const defaults = loadConfig(base);
     expect(defaults.cronBatchSize).toBe(10);
     expect(defaults.maxAttempts).toBe(8);
-    expect(defaults.visibilityWindowMs).toBe(60_000);
+    expect(defaults.visibilityWindowMs).toBe(180_000);
     expect(defaults.rebuildCooldownMs).toBe(600_000);
     expect(defaults.adminToolsEnabled).toBe(false);
     expect(defaults.semanticEnabled).toBe(false);

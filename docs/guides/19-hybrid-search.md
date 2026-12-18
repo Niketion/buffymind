@@ -22,7 +22,7 @@ Enable, migrate, backfill, monitor, secure and reindex the Hybrid Memory Retriev
    ```
 
 2. Use `server/wrangler.jsonc.example` as the base for `wrangler.jsonc`: it includes the `DB`, `AI`, `VECTORIZE` bindings, the default Cron Trigger (`*/5 * * * *`) and the optional sync variables. Keep the real `database_id` local and out of Git.
-3. Apply migrations (`0001_init.sql`, `0002_hybrid_search.sql`, `0003_hardening.sql`):
+3. Apply all migrations (`0001`–`0006`):
 
    ```bash
    npx wrangler d1 migrations apply buffymind-db --remote
@@ -47,7 +47,7 @@ You can upgrade safely in keyword-only mode first:
 
 1. Export every scope (`node scripts/buffymind.mjs export-all backup-dir/`, guide 14).
 2. Pull the updated repository and run `npm ci && npm run typecheck && npm test && npm run test:workers` in `server/`.
-3. Apply migrations (`0001`–`0003`; existing installations that already applied `0002` apply `0003_hardening.sql`):
+3. Apply pending migrations (`0001`–`0006`; existing installations apply only the migrations not yet applied):
 
    ```bash
    npx wrangler d1 migrations apply buffymind-db --remote
@@ -72,7 +72,8 @@ You can upgrade safely in keyword-only mode first:
    "triggers": { "crons": ["*/5 * * * *"] },
    "vars": {
      "SEMANTIC_SEARCH_ENABLED": "true",
-     "SEMANTIC_MIN_SCORE": "0.35",
+     "SEMANTIC_MIN_SCORE": "0.50",
+     "VECTORIZE_VISIBILITY_WINDOW_MS": "180000",
      "SYNC_BATCH_SIZE": "10",
      "CRON_BATCH_SIZE": "10",
      "SYNC_MAX_ATTEMPTS": "8"
@@ -104,7 +105,7 @@ You can upgrade safely in keyword-only mode first:
 - `index_status` (or CLI `index-status` with the admin token) returns counts and timestamps only:
   `model`, `dimensions`, `schemaVersion`, `observations`, `indexed`, `incompatibleVectors`, `pendingVisibility`, `pendingUpserts`, `retryingUpserts`, `exhaustedUpserts`, `pendingDeletes`, `retryingDeletes`, `exhaustedDeletes`, `oldestPendingAgeSeconds`, `lastSyncAt`, `lastIndexedAt`, `lastError`, `state`.
 - `state`: `disabled` (flag off or no bindings), `ready`, `indexing` (pending work), `retrying` (rows in backoff), `degraded` (exhausted rows or incompatible vectors need attention).
-- `indexed` means **"upsert accepted and D1 state recorded"**, not "proven queryable". `pendingVisibility` counts vectors indexed within the expected Vectorize visibility window (default 60 s). Semantic availability normally follows within seconds after the next sync batch; keyword search is immediate and hybrid falls back to keyword while waiting.
+- `indexed` means **"upsert accepted and D1 state recorded"**, not "proven queryable".    `pendingVisibility` counts vectors indexed within the expected Vectorize visibility window (default 180 s, matching the observed Vectorize lag). Semantic availability normally follows within seconds after the next sync batch; keyword search is immediate and hybrid falls back to keyword while waiting.
 - Check Cloudflare dashboard usage for Workers AI neurons, Vectorize stored/queried dimensions, D1 rows and Workers CPU. The Worker logs nothing (`observability` disabled).
 - If `exhaustedUpserts` or `retryingUpserts` grows, read `lastError` and check the troubleshooting guide (Workers AI quota, Vectorize index name/dimensions, schema migration 0003, timeout).
 
@@ -171,9 +172,9 @@ Rollback:
 - **Delete the Vectorize index**: `npx wrangler vectorize delete buffymind-memory`. Run rebuild after recreating it later.
 - **Restore memory data**: JSONL export format is unchanged; restore with guides 13/16.
 
-## I. Real Cloudflare staging validation (prepared, NOT executed locally)
+## I. Real Cloudflare staging validation (opt-in)
 
-The local suite uses simulated Workers AI/Vectorize. After creating a separate staging Worker/D1/Vectorize index (never production, synthetic data only), follow the staging procedure in [Hybrid search](../architecture/hybrid-search.md#staging-validation-procedure-pending-authorization).
+The local suite uses simulated Workers AI/Vectorize. After creating a separate staging Worker/D1/Vectorize index (never production, synthetic data only), follow the staging procedure in [Hybrid search](../architecture/hybrid-search.md#staging-validation-procedure-pending-authorization). This validation was executed on isolated staging resources for v1.1.0: real BGE-M3 benchmark at `SEMANTIC_MIN_SCORE=0.50`, Vectorize visibility/deletion checks and tombstone reconciliation.
 
 1. Verify `npx wrangler vectorize info buffymind-memory` shows dimensions `1024` and metric `cosine`.
 2. `create_entities` returns quickly; `index_status` shows `pendingUpserts: 0` and `indexed` increments within the next background batch or cron run (within a few seconds in normal conditions).

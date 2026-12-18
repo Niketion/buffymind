@@ -1,3 +1,4 @@
+import { DEFAULT_VISIBILITY_WINDOW_MS } from "../config";
 import type { Scope } from "../db";
 import {
   EMBEDDING_SCHEMA_VERSION,
@@ -33,6 +34,7 @@ export interface VectorSyncOptions {
   tombstoneVerifyMs?: number;
   tombstoneConfirmations?: number;
   tombstoneMaxAgeMs?: number;
+  visibilityWindowMs?: number;
   now?: () => Date;
 }
 
@@ -953,7 +955,17 @@ export async function processVectorSync(options: VectorSyncOptions): Promise<Syn
   const tombstoneLimit = clamp(options.tombstoneLimit ?? 50, 1, 200);
   const tombstoneVerifyMs = Math.max(0, Math.floor(options.tombstoneVerifyMs ?? 0));
   const tombstoneConfirmations = clamp(options.tombstoneConfirmations ?? 2, 1, 10);
-  const tombstoneMaxAgeMs = Math.max(0, Math.floor(options.tombstoneMaxAgeMs ?? 15 * 60_000));
+  // Two getByIds confirmations cannot close a tombstone until the uncertain
+  // mutation settled or the tombstone outlived the Vectorize visibility window:
+  // a late mutation may still become visible after 180 s. Keep the default
+  // tombstone age above the configured visibility window.
+  const tombstoneMaxAgeMs = Math.max(
+    0,
+    Math.floor(
+      options.tombstoneMaxAgeMs ??
+        Math.max(15 * 60_000, options.visibilityWindowMs ?? DEFAULT_VISIBILITY_WINDOW_MS),
+    ),
+  );
   const schemaVersion = options.schemaVersion ?? EMBEDDING_SCHEMA_VERSION;
 
   const enabled = Boolean(options.vectorIndex && options.embeddingProvider);

@@ -3,7 +3,9 @@
 -- from automatic synchronization. Additive: replaces the UPDATE trigger only.
 DROP TRIGGER IF EXISTS observations_au;
 
-CREATE TRIGGER observations_au AFTER UPDATE OF content, entity_name, scope ON observations BEGIN
+CREATE TRIGGER observations_au AFTER UPDATE OF content, entity_name, scope ON observations
+WHEN old.content <> new.content OR old.entity_name <> new.entity_name OR old.scope <> new.scope
+BEGIN
   INSERT INTO observations_fts(observations_fts, rowid, entity_name, content)
   VALUES ('delete', old.id, old.entity_name, old.content);
   INSERT INTO observations_fts(rowid, entity_name, content)

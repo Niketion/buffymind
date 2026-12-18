@@ -1,5 +1,5 @@
 import type { Scope } from "../db";
-import type { AppConfig } from "../config";
+import { DEFAULT_VISIBILITY_WINDOW_MS, type AppConfig } from "../config";
 import { EMBEDDING_SCHEMA_VERSION } from "../embeddings/provider";
 import { safeErrorMessage } from "../util";
 
@@ -62,7 +62,7 @@ export async function getIndexStatus(
   now: Date = new Date(),
 ): Promise<IndexStatus> {
   const schemaVersion = config.embeddingSchemaVersion ?? EMBEDDING_SCHEMA_VERSION;
-  const visibilityWindowMs = config.visibilityWindowMs ?? 60_000;
+  const visibilityWindowMs = config.visibilityWindowMs ?? DEFAULT_VISIBILITY_WINDOW_MS;
   const scopeClause = scope ? " AND scope = ?" : "";
   const whereScope = scope ? " WHERE scope = ?" : "";
   const scopeBindings = scope ? [scope] : [];

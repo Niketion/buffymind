@@ -15,7 +15,7 @@
 //   BUFFYMIND_STAGING_HOST         exact expected hostname (checked if set)
 //   BUFFYMIND_ALLOW_NON_STAGING_HOST=1  allow hostnames without staging/test/dev
 //   BUFFYMIND_STAGING_TEST_HYBRID=1     assert hybrid mode is active (AI/Vectorize working)
-//   BUFFYMIND_BENCHMARK_TIMEOUT_MS      overall timeout (default 600000)
+//   BUFFYMIND_BENCHMARK_TIMEOUT_MS      overall timeout (default 900000)
 //   BUFFYMIND_BENCHMARK_QUERY_LIMIT     limit queries per split (smoke runs)
 //   BUFFYMIND_BENCHMARK_OBSERVATION_LIMIT limit observations (smoke runs)
 // The script refuses the production host buffymind.<your-subdomain>.workers.dev and never
@@ -76,7 +76,7 @@ if (!url || !token || !adminToken || !stagingId) {
 
 const TOTAL_TIMEOUT_MS = Math.max(
   10_000,
-  Number(process.env.BUFFYMIND_BENCHMARK_TIMEOUT_MS || 600_000) || 600_000,
+  Number(process.env.BUFFYMIND_BENCHMARK_TIMEOUT_MS || 900_000) || 900_000,
 );
 const QUERY_LIMIT = Math.max(0, Number(process.env.BUFFYMIND_BENCHMARK_QUERY_LIMIT || 0) || 0);
 const OBSERVATION_LIMIT = Math.max(
@@ -265,7 +265,10 @@ async function getStatus(scope) {
  * indexed count matching observations, no incompatible vectors, no pending
  * upserts/deletes/tombstones, no exhausted jobs and no pending visibility.
  */
-async function drainIndex(maxWaitMs = Math.min(180_000, Math.max(10_000, DEADLINE - Date.now()))) {
+async function drainIndex(
+  // The default visibility window is 180 s; leave margin for polling and clock skew.
+  maxWaitMs = Math.min(300_000, Math.max(10_000, DEADLINE - Date.now())),
+) {
   const pollDeadline = Math.min(DEADLINE, Date.now() + maxWaitMs);
   let delay = 500;
   let status = await getStatus();
@@ -559,9 +562,11 @@ async function main() {
     }
 
     // Calibration: select the threshold using the calibration split only.
-    const candidateThresholds = [0.35, 0.45, 0.55, 0.65, 0.75].filter(
-      (threshold) => threshold >= baseThreshold,
-    );
+    // Fine steps between 0.45 and 0.60 make the recall/FPR trade-off visible.
+    const candidateThresholds = [
+      0.35, 0.45, 0.46, 0.47, 0.48, 0.49, 0.5, 0.51, 0.52, 0.53, 0.54, 0.55, 0.56, 0.57, 0.58,
+      0.59, 0.6, 0.65, 0.75,
+    ].filter((threshold) => threshold >= baseThreshold);
     const candidates = candidateThresholds.map((threshold) => ({
       threshold,
       semantic: summarizeSplit(measurements.semantic, "calibration", "semantic", threshold),
@@ -588,6 +593,19 @@ async function main() {
           split,
           mode,
           mode === "keyword" ? 0 : selectedThreshold,
+        );
+      }
+    }
+    // Also report the metrics at the deployed threshold for before/after comparisons.
+    report.modesAtDeployedThreshold = {};
+    for (const mode of ["keyword", "semantic", "hybrid"]) {
+      report.modesAtDeployedThreshold[mode] = {};
+      for (const split of ["calibration", "evaluation"]) {
+        report.modesAtDeployedThreshold[mode][split] = summarizeSplit(
+          measurements[mode],
+          split,
+          mode,
+          mode === "keyword" ? 0 : baseThreshold,
         );
       }
     }

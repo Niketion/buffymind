@@ -170,7 +170,7 @@ describe("configuration and Cloudflare adapters", () => {
     expect(defaults.embeddingDimensions).toBe(1024);
     expect(defaults.semanticBindingsPresent).toBe(false);
     expect(defaults.semanticEnabled).toBe(false);
-    expect(defaults.semanticMinScore).toBe(0.35);
+    expect(defaults.semanticMinScore).toBe(0.5);
     expect(defaults.rrfK).toBe(60);
 
     const fakeAi = {} as Ai;

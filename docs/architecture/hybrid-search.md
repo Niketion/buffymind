@@ -120,7 +120,7 @@ D1 and Vectorize do not share a transaction. BuffyMind does **not** claim distri
 
 - `observation_vectors` means **"upsert accepted and D1 state recorded"**, not "proven queryable".
 - `index_status` exposes:
-  - `pendingVisibility`: vectors recorded within `VECTORIZE_VISIBILITY_WINDOW_MS` (default 60 s) — the expected window in which semantic queries may still miss them;
+  - `pendingVisibility`: vectors recorded within `VECTORIZE_VISIBILITY_WINDOW_MS` (default 180 s, covering the observed Vectorize visibility lag) — the expected window in which semantic queries may still miss them;
   - `indexed`, `incompatibleVectors`, `pendingUpserts`, `retryingUpserts`, `exhaustedUpserts`, `pendingDeletes`, `retryingDeletes`, `exhaustedDeletes`, `oldestPendingAgeSeconds`, `lastSyncAt`, `lastIndexedAt`, `state` (`disabled`, `ready`, `indexing`, `retrying`, `degraded`).
 - Expected delay between save and semantic availability: normally the next background batch (immediately after a write via `waitUntil`, usually seconds) plus Vectorize's asynchronous indexing time (typically a few seconds). Keyword search is available immediately, and hybrid search falls back to keyword while semantic results are missing.
 - No aggressive polling is performed: the Worker does not query Vectorize to verify each vector (that would consume queried-dimension quota). Visibility is verified by the opt-in staging benchmark (real index lag measurement) and can be inspected with a single `search_memory` query against a test instance. A periodic reconciliation only reads/writes D1 and enqueues fixes; it does not call Vectorize unless there is work.
@@ -148,7 +148,7 @@ The returned `score` is Vectorize cosine similarity (index metric `cosine`), not
 
 - Runs keyword and semantic retrieval in parallel with the requested `limit`.
 - Deduplicates by observation ID and fuses both ranked lists with RRF: `score = Σ 1 / (k + rank)`, `k = 60`, 1-based ranks.
-- Orders by RRF score descending, then keyword rank, semantic rank and observation ID as deterministic tie-breakers.
+- Before fusion, multi-token keyword candidates must match at least two distinct significant terms or one exact identifier. This gate prevents a single common term in an OR query from adding false positives when semantic search is empty or weak. Single-token queries, exact identifiers, pure keyword mode and keyword fallback keep their behavior.
 - If Workers AI or Vectorize is unavailable, times out, or bindings are missing, hybrid returns keyword results with `fallback: true`, `fallbackReason` (`semantic_unavailable` or `semantic_disabled`) and `retrieval: "keyword"`.
 
 ## Embedding granularity and versioning
@@ -217,9 +217,9 @@ Simulated benchmark results (deterministic fake embedding provider, **NOT BGE-M3
 | semantic | 0.523 | 0.236 | 0.149 | 0.506 | 0.680 | 0.709 | 0.606 | 0.631 | 0.857 | 0 |
 | hybrid | 0.802 | 0.322 | 0.195 | 0.785 | 0.930 | 0.942 | 0.859 | 0.878 | 0.857 | 0 |
 
-Threshold sweep (evaluation split): semantic R@5 falls from 0.709 at 0.35 to 0.558 at 0.60; hybrid R@5 stays 0.942→0.930 while FPR falls 0.857→0.429. These synthetic false positives are unrealistic; they show the sweep works. `SEMANTIC_MIN_SCORE=0.35` remains **uncalibrated for BGE-M3** and must not be changed based on simulated results.
+Threshold sweep (evaluation split): semantic R@5 falls from 0.709 at 0.35 to 0.558 at 0.60; hybrid R@5 stays 0.942→0.930 while FPR falls 0.857→0.429. These synthetic false positives are unrealistic; they only show that the sweep works. The default `SEMANTIC_MIN_SCORE` is `0.50`, calibrated on the real BGE-M3 staging benchmark with the expanded negative calibration set; do not change it based on simulated results.
 
-Real BGE-M3 benchmark: `scripts/benchmark-staging.mjs` is prepared and requires an empty dedicated staging instance plus explicit confirmation. It imports the synthetic observations, drains the index, measures both splits for all modes, latency P50/P95/P99, response size, index lag, and cleans up. It was **not executed** locally and must not run until staging resources are authorized.
+Real BGE-M3 benchmark: `scripts/benchmark-staging.mjs` requires an empty dedicated staging instance plus explicit opt-in. It imports the synthetic observations, waits for real vector visibility, measures both splits for all modes, latency P50/P95/P99, response size, index lag, and cleans up. On 18 December 2026 the staging run at `SEMANTIC_MIN_SCORE=0.50` measured hybrid evaluation P@1 0.860, R@5 0.884, NDCG@5 0.875 and FPR 0; calibration FPR 0.133 (4/30) and zero scope violations. Hybrid did not degrade P@1, NDCG@5 or R@5 versus semantic. The visibility test measured about 82 s of Vectorize visibility lag, a 185 s `pendingVisibility` drop for the 180 s window, about 88 s of physical deletion lag via Vectorize `getByIds`, and tombstone reconciliation returning all queues to 0.
 
 ## Performance and Free Tier
 
@@ -262,7 +262,7 @@ The Worker writes no logs. D1 stores no vector data; Vectorize metadata contains
 ### Staging validation procedure (pending authorization)
 
 1. Create a separate staging Worker, D1 database and Vectorize index (never reuse production).
-2. Apply migrations `0001`–`0003`, deploy, set `MCP_TOKEN` and `MCP_ADMIN_TOKEN` secrets. Keep `observability` disabled or redact logs; never use real memories in staging.
+2. Apply migrations `0001`–`0006`, deploy, set `MCP_TOKEN` and `MCP_ADMIN_TOKEN` secrets. Keep `observability` disabled or redact logs; never use real memories in staging.
 3. Run:
 
 ```bash
@@ -281,13 +281,13 @@ BUFFYMIND_STAGING_ADMIN_TOKEN="<staging MCP_ADMIN_TOKEN>" \
 node ../scripts/benchmark-staging.mjs --json staging-benchmark-report.json
 ```
 
-4. For the threshold sweep, repeat the benchmark after changing `SEMANTIC_MIN_SCORE` on staging (for example 0.25, 0.35, 0.45) and compare the evaluation-split report.
+4. For the threshold sweep, repeat the benchmark after changing `SEMANTIC_MIN_SCORE` on staging (for example 0.35, 0.45, 0.50) and compare the evaluation-split report.
 5. Verify cron events in the Cloudflare dashboard and D1 rows read/written, CPU time, Workers AI neurons and Vectorize queried dimensions.
 6. Rollback: `npx wrangler rollback` (code), set `SEMANTIC_SEARCH_ENABLED="false"` (keyword-only), or restore `EMBEDDING_MODEL` and rebuild. Never drop D1 tables without a JSONL backup.
 
 ## Production readiness
 
-Local verification is complete (typecheck, unit/integration/CLI tests, local Workers runtime check). The release is **not production-ready** until the remote staging integration suite and the real BGE-M3 benchmark pass on authorized staging resources, and until cron/Vectorize visibility is confirmed there. Semantic threshold 0.35, real embedding quality, Vectorize mutation visibility delay, Free Tier usage at real volume and Cloudflare AI/Vectorize quota behavior remain pending real infrastructure validation.
+Local verification is complete (typecheck, unit/integration/CLI tests, local Workers runtime check). The v1.1.0 code also passed the opt-in staging validation on isolated Cloudflare resources: real BGE-M3 benchmark with 30 negative calibration queries at `SEMANTIC_MIN_SCORE=0.50`, Vectorize visibility delay measurement, physical deletion via `getByIds`, and tombstone reconciliation. Production deployment and release remain pending explicit approval.
 
 ## Security and privacy notes
 
