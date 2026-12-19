@@ -58,9 +58,16 @@ Thumbs.db
 wrangler.jsonc
 server/wrangler.jsonc
 
-# Public brand assets
+# Public brand assets and Getting Started screenshots
 !assets/mascot.webp
 !assets/mascot-transparent.png
 !assets/banner.webp
 !assets/social-preview.png
 !assets/chat-example.png
+!docs/images/01-cloudflare-dashboard.png
+!docs/images/02-wrangler-auth.png
+!docs/images/03-d1-create.png
+!docs/images/04-vectorize-create.png
+!docs/images/05-freebuff-add-mcp.png
+!docs/images/06-freebuff-mcp-tools.png
+!docs/images/07-freebuff-import-setup.png

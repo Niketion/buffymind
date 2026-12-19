@@ -23,7 +23,7 @@ CI runs the same three checks on pull requests and pushes to `main` with Node.js
 
 ## Remote staging tests
 
-Remote staging tests and the staging benchmark are opt-in and require explicit environment variables (see [Guide 19](docs/guides/19-hybrid-search.md)). They must use isolated, empty staging resources, synthetic data only, and bounded requests. Ask before running an expensive full benchmark because it consumes Workers AI and Vectorize quota. Keep production hostnames out of the repository; use `BUFFYMIND_PRODUCTION_HOST` locally if you want an explicit denylist.
+Remote staging tests and the staging benchmark are opt-in and require explicit environment variables (see [Hybrid Search Operations](docs/guides/hybrid-search-operations.md#6-opt-in-staging-validation-and-real-benchmark)). They must use isolated, empty staging resources, synthetic data only, and bounded requests. Ask before running an expensive full benchmark because it consumes Workers AI and Vectorize quota. Keep production hostnames out of the repository; use `BUFFYMIND_PRODUCTION_HOST` locally if you want an explicit denylist.
 
 ## Pull requests
 

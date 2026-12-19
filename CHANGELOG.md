@@ -12,7 +12,7 @@ Product version, memory policy version, and bootstrap contract version are indep
 - Pure threshold recalculation helpers in `scripts/benchmark-calibration.mjs` used by the staging benchmark and regression tests.
 - Regression tests for bootstrap setup edge cases (symlinks, Windows junctions, directories, invalid/unreadable paths), policy validation/version consistency, and pre-fusion threshold recalculation including dual keyword+semantic matches below the semantic threshold.
 - GitHub Actions CI workflow (`.github/workflows/ci.yml`) for pull requests and pushes to `main`: Node.js 24 with npm caching, `npm ci`, `npm run typecheck:all`, `npm test`, and `npm run test:workers`. No Cloudflare credentials, Workers AI quota, or deployment.
-- Public release documentation: `SECURITY.md`, `CONTRIBUTING.md`, `CHANGELOG.md`, sanitized `docs/architecture/design-decisions.md`, release validation report, and 60–90 second demo storyboard.
+- Public release documentation: `SECURITY.md`, `CONTRIBUTING.md`, `CHANGELOG.md`, sanitized `docs/architecture/design-decisions.md`, and release validation report.
 
 ### Changed
 
@@ -34,7 +34,7 @@ Product version, memory policy version, and bootstrap contract version are indep
 
 ### Removed
 
-- Removed detailed historical Freebuff discovery and proof-of-concept material (`docs/discovery/`) from the current public tree. It is preserved in a private archive outside the public repository; only sanitized high-level decisions remain public. This does not remove it from existing Git history — see `SECURITY.md` and the 1.2.0 validation report for the publication strategy.
+- Removed detailed historical Freebuff discovery and proof-of-concept material (`docs/discovery/`) from the current public tree. It is preserved in a private archive outside the public repository; only sanitized high-level decisions remain public. This does not remove it from existing Git history; see `SECURITY.md` and the 1.2.0 validation report for the publication strategy.
 
 ### Compatibility
 

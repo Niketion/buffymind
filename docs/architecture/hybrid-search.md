@@ -5,7 +5,7 @@ BuffyMind keeps Cloudflare D1 as the authoritative store and runs a hybrid retri
 - **Semantic**: Workers AI `@cf/baai/bge-m3` (1024-dimensional embeddings) + Cloudflare Vectorize (`cosine` metric).
 - **Hybrid (default)**: Parallel keyword + semantic retrieval, multi-token keyword gating, and Reciprocal Rank Fusion (`k = 60`).
 
-For setup, migration, CLI backfill, tuning, and staging runbooks, see [Guide 19: Hybrid search operations](../guides/19-hybrid-search.md).
+For setup, migration, CLI backfill, tuning, and staging runbooks, see [Hybrid Search Operations](../guides/hybrid-search-operations.md).
 
 ## Search Modes and Ranking
 
@@ -95,7 +95,7 @@ Filtering already fused RRF results is not equivalent to recalculating fusion. F
 
 ### Evidence types (keep separate)
 
-1. **Simulated-provider results (local, deterministic fake embeddings — NOT BGE-M3):** reproducible with `cd server && npm run benchmark`. These validate code behavior, not real model quality. Evaluation split at threshold 0.35:
+1. **Simulated-provider results (local, deterministic fake embeddings, not BGE-M3):** reproducible with `cd server && npm run benchmark`. These validate code behavior, not real model quality. Evaluation split at threshold 0.35:
 
    | Mode | P@5 | R@5 | MRR | NDCG@5 | FPR | Scope violations |
    | --- | --- | --- | --- | --- | --- | --- |

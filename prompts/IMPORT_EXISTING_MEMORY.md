@@ -1,27 +1,61 @@
 # Prompt: Import Existing Memory
 
-Copy everything below the separator into a new Freebuff chat to import an existing JSONL knowledge graph into an existing BuffyMind instance.
+Use this prompt to back up a target scope and import a `@modelcontextprotocol/server-memory` JSONL file into an existing BuffyMind instance.
+
+Copy everything below the separator into a new chat.
 
 ---
 
-Import a local JSONL memory graph into an existing BuffyMind v1.2.0 instance. Do not create Cloudflare resources, redeploy the Worker, or modify Freebuff account settings.
+### Objective
 
-Read first:
-- `docs/guides/13-import-memory.md`
-- `docs/guides/14-export-backup.md`
-- `docs/guides/19-hybrid-search.md`
+Safely import a local JSONL memory file into one scope (`personal`, `professional`, or `project`) of an existing BuffyMind instance, with a pre-import backup and post-import verification.
+
+### Minimum documentation to read
+
+- `docs/guides/import-and-export.md`
 - `docs/reference/jsonl-format.md`
-- `docs/reference/mcp-tools.md`
 
-Execute in order:
+### Required inputs and prerequisites
 
-1. **Validate inputs.** Ask the user for the local JSONL file path and target scope (`personal`, `professional`, or `project`). Verify the file exists, is at most 1,000,000 characters per call, and contains one JSON object per line (`type: "entity"` or `type: "relation"`).
-2. **Back up the target scope.** Export the current target scope to a private path outside the repository (`docs/guides/14-export-backup.md`). Never commit backups or print memory contents to chat unless explicitly requested.
-3. **Import with `merge`.** Run `import_memory` (or `node scripts/buffymind.mjs import <scope> <file>`) with `mode: "merge"` (default). Use `mode: "replace"` only if the user explicitly requests it and a fresh backup exists.
-4. **Check skipped lines.** Report `entities`, `observations`, `relations`, and `skippedLines`. If `skippedLines > 0`, stop and report the invalid line numbers before taking further action.
-5. **Handle vector indexing.** FTS5 updates inside the same D1 transaction. Vector upserts are queued in D1 and drained automatically by `ctx.waitUntil` and the 5-minute Cron Trigger (`*/5 * * * *`).
-   - Regular agents do not have access to `index_status` or `sync_index`.
-   - If the user runs from an admin shell with `BUFFYMIND_MCP_URL` and `BUFFYMIND_MCP_ADMIN_TOKEN`, check queue status with `node scripts/buffymind.mjs index-status --scope <scope>` and optionally accelerate backfill with `node scripts/buffymind.mjs sync-index --scope <scope> --limit 20` until `pendingUpserts` reaches `0`. Do not pass `--rebuild` unless requested.
-   - Note that Vectorize takes 90 to 180 seconds (`VECTORIZE_VISIBILITY_WINDOW_MS=180000`) for newly upserted vectors to become visible to semantic queries (`pendingVisibility` tracks this window).
-6. **Verify read-only.** Run one read-only `search_memory` query on the target scope. Keyword hits are immediate; hybrid falls back to keyword until semantic vectors are indexed and visible.
-7. **Report.** Return counts imported, backup status (without leaking secrets or private contents), skipped lines, admin sync status (if used), and whether `search_memory` returned `usedMode: "hybrid"` or fell back to `keyword`.
+Ask the user for:
+- The local path to the JSONL file to import.
+- The target scope: `personal`, `professional`, or `project`.
+- Whether they want `merge` (default, safe) or `replace` (clears the target scope first).
+
+### Actions you can execute locally
+
+1. Verify the JSONL file exists, is at most 1,000,000 characters, and contains valid JSON objects (`type: "entity"` or `type: "relation"`) with one object per line.
+2. Export a backup of the target scope to a private path **outside** the repository before making any changes.
+3. Run the import via `import_memory` or `node scripts/buffymind.mjs import <scope> <file>` with `mode: "merge"` by default.
+4. Inspect `{ entities, observations, relations, skippedLines }`. If `skippedLines > 0`, stop and report the invalid line numbers before continuing.
+
+### Actions requiring explicit user approval
+
+- Using `mode: "replace"` (`--replace`). Require both a verified fresh backup of the target scope and explicit confirmation from the user.
+- Running `sync-index --rebuild` (not needed for normal imports).
+
+### Actions requiring manual user interaction
+
+- If the user wants to accelerate semantic vector backfill after a large import (instead of waiting for the 5-minute Cron Trigger), guide them to run from their own admin shell with `BUFFYMIND_MCP_URL`, `BUFFYMIND_MCP_TOKEN`, and `BUFFYMIND_MCP_ADMIN_TOKEN`:
+  - `node scripts/buffymind.mjs index-status --scope <scope>`
+  - `node scripts/buffymind.mjs sync-index --scope <scope> --limit 20` (repeat until `pendingUpserts` is `0`)
+
+### Verification steps
+
+1. Run one read-only `search_memory` query on the target scope.
+2. Confirm keyword hits appear immediately. Note that newly upserted semantic vectors take 90 to 180 seconds (`VECTORIZE_VISIBILITY_WINDOW_MS=180000`) to become visible in Vectorize.
+
+### Expected final result
+
+Report:
+- Target scope and mode used (`merge` or `replace`).
+- Backup file location (without printing private memory contents).
+- Counts imported (`entities`, `observations`, `relations`, `skippedLines`).
+- Whether `search_memory` returned `usedMode: "hybrid"` or fell back to `keyword`.
+
+### Safety boundaries
+
+- Never create Cloudflare resources, redeploy the Worker, or change Freebuff settings.
+- Never ask for or print tokens in chat, and never print private memory contents unless the user explicitly asks.
+- Never commit JSONL backups or exports to Git.
+- Never run `mode: "replace"` without a fresh backup and explicit user confirmation.

@@ -60,8 +60,8 @@ The bootstrap is deliberately minimal and stable. Policy text, contract, and ena
 ### Compatibility and Lifecycle Limits
 
 - **Backward compatibility:** Older imported bootstrap instructions continue to work with new Workers because the response keeps `policyId`, `version`, `policy`, and `enabled` and only adds `contract`. Those older instructions do not validate `contract` or non-empty fields and do not contain the duplicate-call guard; adopting those safeguards requires updating the bootstrap import through the official Freebuff UI. A new bootstrap against an older Worker without `contract` skips memory safely until the Worker is updated.
-- **Behavioral opt-out vs authorization:** `MEMORY_POLICY_ENABLED="false"` changes only the advertised policy (`enabled: false`). It is a behavioral opt-out, **not** a server-side authorization boundary: memory tools and stored data remain reachable to anyone with a valid `MCP_TOKEN`. For actual access control, disable or remove the connector, rotate or revoke tokens, or remove/disable the Worker.
-- **Legacy account instructions:** Existing accounts may still contain older BuffyMind account instructions. Resolve them only through official Freebuff UI controls or support; the repository does not use unofficial APIs. See [Guide 10](../guides/10-bootstrap-instructions.md#3-legacy-migration-existing-installations-only).
+- **Behavioral opt-out vs authorization:** `MEMORY_POLICY_ENABLED="false"` changes only the advertised policy (`enabled: false`). It is a behavioral opt-out, not a server-side authorization boundary: memory tools and stored data remain reachable to anyone with a valid `MCP_TOKEN`. For actual access control, disable or remove the connector, rotate or revoke tokens, or remove/disable the Worker.
+- **Legacy account instructions:** Existing accounts may still contain older BuffyMind account instructions. Resolve them only through official Freebuff UI controls or support; the repository does not use unofficial APIs. See [Bootstrap and Lifecycle](../guides/bootstrap-and-lifecycle.md#legacy-migration-existing-installations-only).
 
 ## Request Flow
 
