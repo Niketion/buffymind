@@ -1,5 +1,4 @@
 <div align="center">
-  <p><strong>English</strong> | <a href="README.it.md">Italiano</a></p>
   <img src="assets/mascot.webp" alt="BuffyMind mascot" width="192" />
   <h1>BuffyMind</h1>
   <p>Self-hosted persistent memory for AI assistants via MCP.</p>
