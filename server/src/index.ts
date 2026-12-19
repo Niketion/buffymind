@@ -317,7 +317,8 @@ function createServer(env: Env, ctx: ExecutionContext, role: AuthRole): McpServe
   server.registerTool(
     "import_memory",
     {
-      description: "Import JSONL in @modelcontextprotocol/server-memory format into a scope. Deduplicates with merge; replace clears the scope first.",
+      description:
+        "Import JSONL in @modelcontextprotocol/server-memory format into a scope. Merge deduplicates, preserves existing data, and skips invalid lines. Replace validates the entire payload first, rejects empty/invalid/dangling input, and atomically replaces the scope.",
       inputSchema: importMemoryInputSchema,
     },
     async ({ jsonl, scope, mode }) => {

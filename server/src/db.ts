@@ -1,5 +1,13 @@
-export const SCOPES = ["personal", "professional", "project"] as const;
-export type Scope = (typeof SCOPES)[number];
+import { MAX_IMPORT_JSONL_CHARS } from "./config";
+import {
+  jsonlEntityRecordSchema,
+  jsonlRelationRecordSchema,
+  SCOPES,
+} from "./search/validation";
+import type { Scope } from "./search/validation";
+
+export { SCOPES };
+export type { Scope };
 
 export interface EntityInput {
   name: string;
@@ -335,58 +343,174 @@ export function toJsonl(graph: Graph): string {
   return lines.join("\n");
 }
 
+export interface ImportLineError {
+  line: number;
+  message: string;
+}
+
+export class ImportValidationError extends Error {
+  readonly scope: Scope;
+  readonly errors: ImportLineError[];
+
+  constructor(scope: Scope, errors: ImportLineError[], message?: string) {
+    const header =
+      message ??
+      `Invalid JSONL for replace mode in scope "${scope}"; existing memory was not changed.`;
+    const details = errors
+      .slice(0, 20)
+      .map((error) => `- line ${error.line}: ${error.message}`);
+    if (errors.length > 20) details.push(`- and ${errors.length - 20} more validation error(s)`);
+    super(details.length > 0 ? `${header}\n${details.join("\n")}` : header);
+    this.name = "ImportValidationError";
+    this.scope = scope;
+    this.errors = errors;
+  }
+}
+
+function describeSchemaIssues(error: {
+  issues: readonly { path: readonly PropertyKey[]; message: string }[];
+}): string {
+  return error.issues
+    .map((issue) => {
+      const field = issue.path.map(String).join(".");
+      return field ? `${field}: ${issue.message}` : issue.message;
+    })
+    .join("; ");
+}
+
+interface ParsedImport {
+  entities: Map<string, { entityType: string; observations: Set<string> }>;
+  relations: { value: RelationInput; line: number }[];
+  errors: ImportLineError[];
+  nonEmptyLines: number;
+}
+
+function parseJsonlPayload(jsonl: string): ParsedImport {
+  const entities = new Map<string, { entityType: string; observations: Set<string> }>();
+  const relations: { value: RelationInput; line: number }[] = [];
+  const errors: ImportLineError[] = [];
+  let nonEmptyLines = 0;
+
+  const lines = jsonl.split(/\r?\n/);
+  for (let index = 0; index < lines.length; index++) {
+    const line = lines[index].trim();
+    if (!line) continue;
+    nonEmptyLines++;
+    const lineNumber = index + 1;
+
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(line);
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : "parse error";
+      errors.push({ line: lineNumber, message: `invalid JSON (${reason})` });
+      continue;
+    }
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      errors.push({ line: lineNumber, message: "invalid record (expected a JSON object)" });
+      continue;
+    }
+
+    const record = parsed as Record<string, unknown>;
+    if (record.type === "entity") {
+      const result = jsonlEntityRecordSchema.safeParse(record);
+      if (!result.success) {
+        errors.push({
+          line: lineNumber,
+          message: `invalid entity record (${describeSchemaIssues(result.error)})`,
+        });
+        continue;
+      }
+      const name = result.data.name.trim();
+      const entityType = result.data.entityType?.trim() ?? "";
+      const current = entities.get(name) ?? { entityType: "entity", observations: new Set<string>() };
+      if (entityType) current.entityType = entityType;
+      for (const obs of result.data.observations ?? []) {
+        if (obs.trim() !== "") current.observations.add(obs);
+      }
+      entities.set(name, current);
+    } else if (record.type === "relation") {
+      const result = jsonlRelationRecordSchema.safeParse(record);
+      if (!result.success) {
+        errors.push({
+          line: lineNumber,
+          message: `invalid relation record (${describeSchemaIssues(result.error)})`,
+        });
+        continue;
+      }
+      relations.push({
+        value: {
+          from: result.data.from.trim(),
+          to: result.data.to.trim(),
+          relationType: result.data.relationType.trim(),
+        },
+        line: lineNumber,
+      });
+    } else {
+      errors.push({
+        line: lineNumber,
+        message: 'invalid record: type must be "entity" or "relation"',
+      });
+    }
+  }
+
+  return { entities, relations, errors, nonEmptyLines };
+}
+
 export async function importJsonl(
   db: D1Database,
   scope: Scope,
   jsonl: string,
   mode: "merge" | "replace",
 ): Promise<{ entities: number; observations: number; relations: number; skippedLines: number }> {
-  const entities = new Map<string, { entityType: string; observations: Set<string> }>();
-  const relations: RelationInput[] = [];
-  let skippedLines = 0;
+  if (jsonl.length > MAX_IMPORT_JSONL_CHARS) {
+    throw new ImportValidationError(
+      scope,
+      [],
+      `JSONL payload is too large for scope "${scope}": ${jsonl.length} characters (max ${MAX_IMPORT_JSONL_CHARS}); existing memory was not changed.`,
+    );
+  }
 
-  for (const rawLine of jsonl.split(/\r?\n/)) {
-    const line = rawLine.trim();
-    if (!line) continue;
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(line);
-    } catch {
-      skippedLines++;
+  const parsed = parseJsonlPayload(jsonl);
+  if (parsed.nonEmptyLines === 0) {
+    if (mode === "replace") {
+      throw new ImportValidationError(
+        scope,
+        [],
+        `Cannot replace scope "${scope}" with an empty JSONL payload; existing memory was not changed.`,
+      );
+    }
+    return { entities: 0, observations: 0, relations: 0, skippedLines: 0 };
+  }
+
+  const knownEntities = new Set(parsed.entities.keys());
+  if (mode === "merge" && parsed.relations.length > 0) {
+    const existing = await db
+      .prepare("SELECT name FROM entities WHERE scope = ?")
+      .bind(scope)
+      .all<{ name: string }>();
+    for (const row of existing.results ?? []) knownEntities.add(row.name);
+  }
+
+  const errors = [...parsed.errors];
+  const uniqueRelations = new Map<string, RelationInput>();
+  for (const { value: relation, line } of parsed.relations) {
+    const missing = [...new Set([relation.from, relation.to])].filter((name) => !knownEntities.has(name));
+    if (missing.length > 0) {
+      errors.push({
+        line,
+        message: `dangling relation "${relation.from}" -> "${relation.to}" (missing ${missing
+          .map((name) => `"${name}"`)
+          .join(", ")})`,
+      });
       continue;
     }
-    if (!parsed || typeof parsed !== "object") {
-      skippedLines++;
-      continue;
-    }
-    const record = parsed as Record<string, unknown>;
-    if (record.type === "entity") {
-      const name = typeof record.name === "string" ? record.name.trim() : "";
-      const entityType = typeof record.entityType === "string" ? record.entityType.trim() : "";
-      if (!name) {
-        skippedLines++;
-        continue;
-      }
-      const current = entities.get(name) ?? { entityType: entityType || "entity", observations: new Set<string>() };
-      if (entityType) current.entityType = entityType;
-      if (Array.isArray(record.observations)) {
-        for (const obs of record.observations) {
-          if (typeof obs === "string" && obs.trim() !== "") current.observations.add(obs);
-        }
-      }
-      entities.set(name, current);
-    } else if (record.type === "relation") {
-      const from = typeof record.from === "string" ? record.from.trim() : "";
-      const to = typeof record.to === "string" ? record.to.trim() : "";
-      const relationType = typeof record.relationType === "string" ? record.relationType.trim() : "";
-      if (!from || !to || !relationType) {
-        skippedLines++;
-        continue;
-      }
-      relations.push({ from, to, relationType });
-    } else {
-      skippedLines++;
-    }
+    uniqueRelations.set(`${relation.from}\u0000${relation.to}\u0000${relation.relationType}`, relation);
+  }
+  errors.sort((a, b) => a.line - b.line);
+
+  if (mode === "replace" && errors.length > 0) {
+    throw new ImportValidationError(scope, errors);
   }
 
   const now = iso();
@@ -400,7 +524,7 @@ export async function importJsonl(
   }
 
   let observationCount = 0;
-  for (const [name, entity] of entities) {
+  for (const [name, entity] of parsed.entities) {
     statements.push(
       db
         .prepare(
@@ -419,10 +543,6 @@ export async function importJsonl(
     }
   }
 
-  const uniqueRelations = new Map<string, RelationInput>();
-  for (const rel of relations) {
-    uniqueRelations.set(`${rel.from}\u0000${rel.to}\u0000${rel.relationType}`, rel);
-  }
   for (const rel of uniqueRelations.values()) {
     statements.push(
       db
@@ -438,9 +558,9 @@ export async function importJsonl(
 
   if (statements.length > 0) await db.batch(statements);
   return {
-    entities: entities.size,
+    entities: parsed.entities.size,
     observations: observationCount,
     relations: uniqueRelations.size,
-    skippedLines,
+    skippedLines: mode === "replace" ? 0 : errors.length,
   };
 }

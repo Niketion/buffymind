@@ -112,7 +112,7 @@ async function callTool(name, toolArgs, requestToken = token) {
     {
       protocolVersion: "2025-06-18",
       capabilities: {},
-      clientInfo: { name: "buffymind-cli", version: "1.2.0" },
+      clientInfo: { name: "buffymind-cli", version: "1.2.1" },
     },
     1,
     requestToken,

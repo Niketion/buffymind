@@ -57,6 +57,7 @@ Before importing, always back up the target scope using the export commands abov
 Requirements:
 - A deployed Worker with migrations `0001` through `0006` applied.
 - A valid JSONL file of at most 1,000,000 characters per `import_memory` call.
+- For `--replace`, a non-empty payload with valid entity/relation records and field types, values within the field limits, and relations whose endpoints are defined in the same payload. Replace validates the whole file before changing data and fails without partial changes.
 
 ### Import via CLI
 
@@ -74,12 +75,13 @@ node scripts/buffymind.mjs import personal memory-export.jsonl --replace
 { "scope": "personal", "jsonl": "<file contents>", "mode": "merge" }
 ```
 
-Check the response `{ entities, observations, relations, skippedLines }`. If `skippedLines > 0`, inspect the invalid JSONL lines, fix them, and re-import with `merge`.
+Check the response `{ entities, observations, relations, skippedLines }`. In merge mode, `skippedLines > 0` means invalid JSON, invalid/oversized records, or dangling relations were skipped; fix them and re-import with `merge` if needed. In replace mode, any invalid input rejects the whole import with a line-specific validation error and leaves existing memory unchanged.
 
 ### Post-import vector indexing
 
 - **Keyword search (FTS5)** updates inside the same D1 transaction, so imported memories are searchable by keyword immediately.
 - **Semantic search (Vectorize)** queues vector upserts in D1 and drains them automatically via `ctx.waitUntil` and the 5-minute Cron Trigger.
+- **Replace bookkeeping** queues deletes for replaced observations and upserts for new observations in the same atomic D1 batch. If the replace fails, graph rows, FTS5 entries, and vector queue/tombstone changes roll back together.
 
 For large imports, you can accelerate vector indexing from an admin shell:
 

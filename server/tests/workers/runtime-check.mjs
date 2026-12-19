@@ -366,7 +366,7 @@ async function main() {
     assert.equal(policyUnauthorized.status, 401);
     const initInfo = await initialize(policyMf, "member-secret");
     assert.equal(initInfo.serverInfo.name, "buffymind");
-    assert.equal(initInfo.serverInfo.version, "1.2.0");
+    assert.equal(initInfo.serverInfo.version, "1.2.1");
     const policyMemberTools = await listTools(policyMf, "member-secret");
     assert.deepEqual([...policyMemberTools].sort(), expectedMemberTools);
     const policyAdminTools = await listTools(policyMf, "admin-secret");
@@ -460,6 +460,81 @@ async function main() {
     assert.equal(fallbackBody.fallbackReason, "semantic_disabled");
     assert.equal(fallbackBody.results.length, 1);
     assert.equal(fallbackBody.results[0].content, "Il progetto usa PostgreSQL come database relazionale.");
+
+    // JSONL replace validates the payload before mutation and replaces one scope atomically.
+    const legacyImport = await callTool(keywordMf, "member-secret", "import_memory", {
+      scope: "professional",
+      mode: "merge",
+      jsonl: JSON.stringify({
+        type: "entity",
+        name: "Legacy runtime memory",
+        entityType: "note",
+        observations: ["runtime old memory"],
+      }),
+    });
+    assert.equal(legacyImport.isError, false, legacyImport.text);
+    const invalidReplace = await callTool(keywordMf, "member-secret", "import_memory", {
+      scope: "professional",
+      mode: "replace",
+      jsonl: '{"type":"entity","name":"Replacement","observations":["runtime new memory"]}\nnot-json',
+    });
+    assert.equal(invalidReplace.isError, true, "invalid replace must fail");
+    assert.match(invalidReplace.text, /line 2: invalid JSON/i);
+    const emptyReplace = await callTool(keywordMf, "member-secret", "import_memory", {
+      scope: "professional",
+      mode: "replace",
+      jsonl: "  \n\t",
+    });
+    assert.equal(emptyReplace.isError, true, "empty replace must fail");
+    assert.match(emptyReplace.text, /empty JSONL payload/i);
+    const preservedGraph = await callTool(keywordMf, "member-secret", "read_graph", {
+      scope: "professional",
+    });
+    assert.equal(preservedGraph.isError, false, preservedGraph.text);
+    assert.ok(preservedGraph.text.includes("Legacy runtime memory"));
+    assert.ok(!preservedGraph.text.includes("Replacement"));
+    const validReplace = await callTool(keywordMf, "member-secret", "import_memory", {
+      scope: "professional",
+      mode: "replace",
+      jsonl: JSON.stringify({
+        type: "entity",
+        name: "Runtime replacement",
+        entityType: "note",
+        observations: ["runtime new memory"],
+      }),
+    });
+    assert.equal(validReplace.isError, false, validReplace.text);
+    assert.deepEqual(JSON.parse(validReplace.text), {
+      scope: "professional",
+      mode: "replace",
+      entities: 1,
+      observations: 1,
+      relations: 0,
+      skippedLines: 0,
+    });
+    const replacedGraph = await callTool(keywordMf, "member-secret", "read_graph", {
+      scope: "professional",
+    });
+    assert.equal(replacedGraph.isError, false, replacedGraph.text);
+    assert.ok(!replacedGraph.text.includes("Legacy runtime memory"));
+    assert.ok(replacedGraph.text.includes("Runtime replacement"));
+    const oldRuntimeSearch = await callTool(keywordMf, "member-secret", "search_memory", {
+      query: "runtime old memory",
+      scope: "professional",
+      mode: "keyword",
+      limit: 5,
+    });
+    assert.ok(
+      !JSON.parse(oldRuntimeSearch.text).results.some((item) => item.content === "runtime old memory"),
+      "replaced observation must not be searchable",
+    );
+    const newRuntimeSearch = await callTool(keywordMf, "member-secret", "search_memory", {
+      query: "runtime new memory",
+      scope: "professional",
+      mode: "keyword",
+      limit: 5,
+    });
+    assert.equal(JSON.parse(newRuntimeSearch.text).results[0]?.content, "runtime new memory");
 
     // Synthetic preference: write in one MCP call, recall in a later independent call.
     const preference = await callTool(keywordMf, "member-secret", "create_entities", {

@@ -77,7 +77,7 @@ Keep in mind:
 
 ## Updating the memory policy
 
-Product version (`1.2.0`), policy version (`1.2.0`), and response contract (`buffymind-memory-policy/v1`) are independent identifiers.
+Product version (`1.2.1`), policy version (`1.2.0`), and response contract (`buffymind-memory-policy/v1`) are independent identifiers.
 
 To update policy behavior:
 

@@ -4,6 +4,17 @@ All notable changes to BuffyMind are documented here. The format follows [Keep a
 
 Product version, memory policy version, and bootstrap contract version are independent identifiers.
 
+## [1.2.1] - 2026-12-19
+
+### Fixed
+
+- `import_memory` in `replace` mode now parses and validates the complete JSONL payload before any database mutation. Empty or whitespace-only payloads, malformed JSON, unknown or invalid records, wrong field types, oversized fields, and dangling relations are rejected with line-specific errors, leaving existing memory and indexes unchanged.
+- Replace imports now execute scope deletes/inserts and trigger-driven FTS5 plus vector queue/tombstone bookkeeping in one atomic D1 batch. Execution failures roll back the target scope without affecting other scopes. Merge mode remains non-destructive and tolerant of skipped lines, and import statistics exclude skipped and dangling records.
+
+### Compatibility
+
+- Patch release: no memory-tool API, bootstrap contract, policy text, or D1 migration changes. Policy version remains `1.2.0`; product version is `1.2.1`.
+
 ## [1.2.0] - 2026-12-19
 
 ### Added

@@ -1,6 +1,6 @@
 # Architecture Overview
 
-BuffyMind is a TypeScript Cloudflare Worker using the Cloudflare Agents SDK (`agents/mcp/server`) for stateless MCP Streamable HTTP transport, the MCP TypeScript SDK v2 (`@modelcontextprotocol/server`) for tool registration, and Zod for input validation. Current product version: `1.2.0`.
+BuffyMind is a TypeScript Cloudflare Worker using the Cloudflare Agents SDK (`agents/mcp/server`) for stateless MCP Streamable HTTP transport, the MCP TypeScript SDK v2 (`@modelcontextprotocol/server`) for tool registration, and Zod for input validation. Current product version: `1.2.1`.
 
 ## Components
 
@@ -34,7 +34,7 @@ flowchart LR
 | Component | Path | Responsibility |
 | --- | --- | --- |
 | Worker entry | `server/src/index.ts` | `/mcp` and `/identity` routing, constant-time Bearer auth (`member`/`admin`), tool registration, `scheduled()` cron handler |
-| Product version | `server/src/version.ts` | MCP server metadata version (`1.2.0`), kept in sync with `server/package.json` |
+| Product version | `server/src/version.ts` | MCP server metadata version (`1.2.1`), kept in sync with `server/package.json` |
 | Graph storage | `server/src/db.ts` | D1 queries, atomic `db.batch()` writes, `search_nodes`, JSONL import/export |
 | Dynamic policy | `server/src/memory-policy.ts` | Versioned policy source (`get_memory_policy`) with `policyId`, `contract`, `version`, `policy`, and `enabled`; no D1, AI, or Vectorize dependency |
 | Search engine | `server/src/search/` | FTS5/BM25 keyword search, Workers AI + Vectorize semantic search, multi-token hybrid gating, RRF (`k=60`), fallback, Zod schemas |

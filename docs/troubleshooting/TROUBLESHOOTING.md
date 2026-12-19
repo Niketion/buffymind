@@ -1,6 +1,6 @@
 # Troubleshooting
 
-Use the table below to diagnose common HTTP, Cloudflare, indexing, policy, and Freebuff issues in BuffyMind v1.2.0.
+Use the table below to diagnose common HTTP, Cloudflare, indexing, policy, and Freebuff issues in BuffyMind v1.2.1.
 
 ## Symptom table
 
@@ -27,11 +27,12 @@ Use the table below to diagnose common HTTP, Cloudflare, indexing, policy, and F
 | Cron not draining queues | Trigger missing, still propagating (up to 15 min), or semantic disabled | Verify `triggers.crons` (`*/5 * * * *`) and check Cloudflare dashboard cron events. |
 | Host rejected by MCP handler | Custom domain not in `allowedHostnames` | Use `*.workers.dev` or add `allowedHostnames` to `createMcpHandler` in `server/src/index.ts`. |
 | `create_entities` skips items | Entity name already exists in target scope | Use `add_observations` or target a different scope. |
-| `import_memory` reports `skippedLines > 0` | Invalid JSON or missing required fields | Validate lines against [JSONL Format Reference](../reference/jsonl-format.md) and re-import corrected lines with `merge`. |
+| `import_memory` reports `skippedLines > 0` | Merge mode skipped invalid JSON, invalid or oversized records/field types, or dangling relations | Validate lines against [JSONL Format Reference](../reference/jsonl-format.md) and re-import corrected lines with `merge`. |
+| `import_memory` replace rejected (`Invalid JSONL`, `empty JSONL payload`, dangling relation) | Replace mode validates the full payload before mutation | Fix the reported line/field or use `merge` for tolerant partial imports. Existing memory was not changed. See [JSONL Format Reference](../reference/jsonl-format.md#import-rules). |
 | `buffymind.mdc` missing in Import setup | File missing, invalid frontmatter, or Freebuff import format change | Run `node scripts/setup-bootstrap.mjs status` then `apply`, confirm `alwaysApply: true`, and click **Scan again**. Never rename the file. If Cursor rules are no longer listed, see the fallback in [Bootstrap and Lifecycle](../guides/bootstrap-and-lifecycle.md#fallback-if-freebuff-changes-cursor-rule-import). |
 | `get_memory_policy` not called at chat start | Connector disabled/missing, rule not imported, or model ignored instruction | Verify the `personal-memory` connector and one-time import, then test in a new chat. Instruction following is probabilistic. |
 | `get_memory_policy` returns `enabled: false` | `MEMORY_POLICY_ENABLED` set to `false`, `0`, `off`, or `no` | Intentional behavioral opt-out. Set `"true"` or remove the variable and redeploy to reactivate; no bootstrap reimport is needed. |
-| `get_memory_policy` missing, fails, or returns incompatible data | Wrong connector URL/token, or older Worker without `contract` | Check connector settings and deploy current v1.2.0 Worker code, then start a new chat. Skipping memory is the expected fail-closed behavior. |
+| `get_memory_policy` missing, fails, or returns incompatible data | Wrong connector URL/token, or older Worker without `contract` | Check connector settings and deploy current v1.2.1 Worker code, then start a new chat. Skipping memory is the expected fail-closed behavior. |
 | `MEMORY_POLICY_ENABLED="false"` does not block tools or data | Expected behavior | It is a behavioral opt-out, not an authorization boundary. For access control, disable/remove the connector, rotate/delete `MCP_TOKEN`, or remove the Worker. |
 | Disabling the optional skill did not deactivate memory | Imported bootstrap rule is still active | Also disable/remove the `personal-memory` connector or set `MEMORY_POLICY_ENABLED="false"`. See [Uninstall](../guides/uninstall.md). |
 | Import setup shows conflict or already imported | Same source was already imported or its text changed | Keep the existing import. Do not rename the file or create a duplicate source. Policy updates arrive through `get_memory_policy`. |

@@ -89,7 +89,7 @@ async function initializeHandshake(authToken = token) {
     {
       protocolVersion: "2025-06-18",
       capabilities: {},
-      clientInfo: { name: "buffymind-staging-test", version: "1.2.0" },
+      clientInfo: { name: "buffymind-staging-test", version: "1.2.1" },
     },
     1,
     authToken,

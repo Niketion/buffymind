@@ -1,6 +1,6 @@
 {
   "name": "buffymind-server",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "BuffyMind MCP server on Cloudflare Workers with D1",
   "scripts": {
     "typecheck": "tsc --noEmit",

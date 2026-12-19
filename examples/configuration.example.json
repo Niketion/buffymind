@@ -28,7 +28,7 @@
     "policyId": "buffymind-memory-policy",
     "policyContract": "buffymind-memory-policy/v1",
     "policyVersion": "1.2.0",
-    "productVersion": "1.2.0",
+    "productVersion": "1.2.1",
     "policyEnabledEnvVar": "MEMORY_POLICY_ENABLED",
     "skill": "personal-memory",
     "skillFile": "freebuff/skills/personal-memory/SKILL.md",

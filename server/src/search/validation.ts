@@ -1,7 +1,9 @@
 import { z } from "zod";
-import { SCOPES } from "../db";
 import { MAX_IMPORT_JSONL_CHARS, MAX_SEARCH_LIMIT } from "../config";
 import { SEARCH_MODES } from "./types";
+
+export const SCOPES = ["personal", "professional", "project"] as const;
+export type Scope = (typeof SCOPES)[number];
 
 export const MAX_ENTITY_NAME_CHARS = 200;
 export const MAX_ENTITY_TYPE_CHARS = 100;
@@ -91,6 +93,36 @@ export const deleteObservationsInputSchema = z.object({
     )
     .max(MAX_ITEMS_PER_CALL),
   scope: scopeSchema.default("personal"),
+});
+
+const requiredJsonlString = (field: string, max: number) =>
+  z
+    .string({ error: `${field} must be a string` })
+    .max(max, `${field} must be at most ${max} characters`)
+    .refine((value) => value.trim().length > 0, `${field} must not be empty`);
+
+export const jsonlEntityRecordSchema = z.object({
+  type: z.literal("entity"),
+  name: requiredJsonlString("name", MAX_ENTITY_NAME_CHARS),
+  entityType: z
+    .string({ error: "entityType must be a string" })
+    .max(MAX_ENTITY_TYPE_CHARS, `entityType must be at most ${MAX_ENTITY_TYPE_CHARS} characters`)
+    .optional(),
+  observations: z
+    .array(
+      z
+        .string({ error: "observation must be a string" })
+        .max(MAX_OBSERVATION_CHARS, `observation must be at most ${MAX_OBSERVATION_CHARS} characters`),
+      { error: "observations must be an array of strings" },
+    )
+    .optional(),
+});
+
+export const jsonlRelationRecordSchema = z.object({
+  type: z.literal("relation"),
+  from: requiredJsonlString("from", MAX_ENTITY_NAME_CHARS),
+  to: requiredJsonlString("to", MAX_ENTITY_NAME_CHARS),
+  relationType: requiredJsonlString("relationType", MAX_ENTITY_TYPE_CHARS),
 });
 
 export const importMemoryInputSchema = z.object({

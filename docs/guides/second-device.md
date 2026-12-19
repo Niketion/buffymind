@@ -6,7 +6,7 @@ If you want an AI agent to guide this process, use [prompts/SETUP_NEW_DEVICE.md]
 
 ## Prerequisites
 
-- An existing, deployed BuffyMind v1.2.0 Worker (`https://<your-worker>.workers.dev/mcp`).
+- An existing, deployed BuffyMind v1.2.1 Worker (`https://<your-worker>.workers.dev/mcp`).
 - Your existing member `MCP_TOKEN` from your password manager (never use `MCP_ADMIN_TOKEN` in Freebuff).
 - Git, Node.js `>= 22.19.0`, and Freebuff installed on the second computer.
 

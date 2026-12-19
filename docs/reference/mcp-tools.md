@@ -41,7 +41,7 @@ Output:
 ```
 
 Notes:
-- Contract fields: `policyId` (`buffymind-memory-policy`), `contract` (`buffymind-memory-policy/v1`), independent `version` (policy semantic version), non-empty `policy` (Markdown text without secrets or hostnames), and `enabled` (boolean, default `true`). Product version (`1.2.0`), policy version, and contract version are independent.
+- Contract fields: `policyId` (`buffymind-memory-policy`), `contract` (`buffymind-memory-policy/v1`), independent `version` (policy semantic version), non-empty `policy` (Markdown text without secrets or hostnames), and `enabled` (boolean, default `true`). Product version (`1.2.1`), policy version, and contract version are independent.
 - Policy changes ship by deploying updated Worker code in `server/src/memory-policy.ts`; clients do not need to reimport the bootstrap.
 - Set `MEMORY_POLICY_ENABLED="false"` (or `0`, `off`, `no`) in `server/wrangler.jsonc` and redeploy to return `enabled: false`. This is a behavioral opt-out, not a server-side authorization boundary; see [Bootstrap and Lifecycle](../guides/bootstrap-and-lifecycle.md) for client validation, fail-closed behavior, and access-control rules.
 
@@ -246,7 +246,9 @@ Output:
 { "scope": "personal", "mode": "merge", "entities": 1, "observations": 1, "relations": 0, "skippedLines": 0 }
 ```
 
-`mode: "merge"` (default) merges and deduplicates. `mode: "replace"` deletes all data in the target scope first; always export a backup before using `replace`.
+`mode: "merge"` (default) merges and deduplicates without deleting existing data. It skips invalid, oversized, or dangling records and counts them in `skippedLines`.
+
+`mode: "replace"` validates the complete JSONL payload before any database mutation. It rejects empty or whitespace-only input, malformed JSON, invalid records or field types, oversized fields, and dangling relations with line-specific validation errors. On success, it replaces only the target scope in one atomic D1 batch (including FTS5 and vector queue/tombstone bookkeeping). A validation or execution failure leaves the target scope and all other scopes unchanged. Always export a backup before using `replace`.
 
 ## Administrative Tools
 

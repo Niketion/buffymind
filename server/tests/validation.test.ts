@@ -7,6 +7,8 @@ import {
   getMemoryPolicyInputSchema,
   importMemoryInputSchema,
   indexStatusInputSchema,
+  jsonlEntityRecordSchema,
+  jsonlRelationRecordSchema,
   openNodesInputSchema,
   searchMemoryInputSchema,
   syncIndexInputSchema,
@@ -92,5 +94,30 @@ describe("search_memory input validation", () => {
     expect(importMemoryInputSchema.safeParse({ jsonl: "x".repeat(1_000_001) }).success).toBe(false);
     expect(importMemoryInputSchema.safeParse({ jsonl: "{}", scope: "work" }).success).toBe(false);
     expect(openNodesInputSchema.safeParse({ names: Array.from({ length: 101 }, (_, i) => `n${i}`) }).success).toBe(false);
+  });
+
+  it("validates JSONL entity and relation records with the shared limits", () => {
+    expect(
+      jsonlEntityRecordSchema.safeParse({
+        type: "entity",
+        name: "Example",
+        entityType: "note",
+        observations: ["Text"],
+      }).success,
+    ).toBe(true);
+    expect(jsonlEntityRecordSchema.safeParse({ type: "entity", name: "   " }).success).toBe(false);
+    expect(jsonlEntityRecordSchema.safeParse({ type: "entity", name: "x".repeat(201) }).success).toBe(false);
+    expect(jsonlEntityRecordSchema.safeParse({ type: "entity", name: "A", entityType: 42 }).success).toBe(false);
+    expect(jsonlEntityRecordSchema.safeParse({ type: "entity", name: "A", entityType: "x".repeat(101) }).success).toBe(false);
+    expect(jsonlEntityRecordSchema.safeParse({ type: "entity", name: "A", observations: "bad" }).success).toBe(false);
+    expect(jsonlEntityRecordSchema.safeParse({ type: "entity", name: "A", observations: ["ok", 1] }).success).toBe(false);
+    expect(jsonlEntityRecordSchema.safeParse({ type: "entity", name: "A", observations: ["x".repeat(8001)] }).success).toBe(false);
+
+    expect(
+      jsonlRelationRecordSchema.safeParse({ type: "relation", from: "A", to: "B", relationType: "uses" }).success,
+    ).toBe(true);
+    expect(jsonlRelationRecordSchema.safeParse({ type: "relation", from: " ", to: "B", relationType: "uses" }).success).toBe(false);
+    expect(jsonlRelationRecordSchema.safeParse({ type: "relation", from: "A", to: 42, relationType: "uses" }).success).toBe(false);
+    expect(jsonlRelationRecordSchema.safeParse({ type: "relation", from: "A", to: "B", relationType: "x".repeat(101) }).success).toBe(false);
   });
 });

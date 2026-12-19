@@ -10,8 +10,8 @@ BuffyMind imports and exports JSON Lines compatible with `@modelcontextprotocol/
 
 - `type`: `"entity"`
 - `name`: non-empty string (max 200 chars)
-- `entityType`: string (max 100 chars; empty defaults to `"entity"`)
-- `observations`: array of strings (each max 8,000 chars; empty strings are ignored)
+- `entityType`: optional string (max 100 chars; missing or empty defaults to `"entity"`)
+- `observations`: optional array of strings (each max 8,000 chars; empty strings are ignored)
 
 ## Relation Record
 
@@ -20,7 +20,8 @@ BuffyMind imports and exports JSON Lines compatible with `@modelcontextprotocol/
 ```
 
 - `type`: `"relation"`
-- `from`, `to`, `relationType`: non-empty strings
+- `from`, `to`: non-empty strings (max 200 chars each)
+- `relationType`: non-empty string (max 100 chars)
 
 ## Example (`examples/memory.example.jsonl`)
 
@@ -33,10 +34,12 @@ BuffyMind imports and exports JSON Lines compatible with `@modelcontextprotocol/
 ## Import Rules
 
 - Max payload per `import_memory` call: 1,000,000 characters.
-- Empty lines are ignored. Invalid JSON, unknown `type`, or missing required fields increment `skippedLines`.
+- Empty lines are ignored. Leading and trailing whitespace is ignored; surrounding whitespace in names and types is trimmed.
 - Duplicate entities in the same file are merged; duplicate observations are deduplicated.
-- `mode: "merge"` (default): updates `entity_type` for existing entities (which automatically triggers vector re-embedding via migration `0006` if `entity_type` changed), inserts missing observations with `INSERT OR IGNORE`, and inserts relations only when both endpoints exist in the scope.
-- `mode: "replace"`: deletes all relations, observations, and entities in the target scope first, then imports. Other scopes are untouched.
+- `mode: "merge"` (default) is non-destructive and backward-compatible: valid lines are merged, existing memories are preserved, and invalid JSON, unknown `type`, invalid records, wrong field types, oversized fields, and dangling relations are skipped and counted in `skippedLines`. A relation is valid when both endpoints exist in the payload or already exist in the target scope; endpoints in other scopes do not count.
+- `mode: "replace"` validates the entire payload before any database mutation. It rejects empty or whitespace-only payloads, malformed JSON, unknown or invalid records, wrong field types, oversized fields, and dangling relations. A relation endpoint must be defined by an entity in the same payload. Validation errors report the affected line numbers and fields.
+- `mode: "replace"` executes all deletes and inserts, together with trigger-driven FTS5 and vector queue/tombstone bookkeeping, in one atomic D1 batch. If validation or execution fails, the target scope and all other scopes remain unchanged. Other scopes are never modified.
+- `entities`, `observations`, and `relations` count the unique valid records in the payload. Relations skipped because an endpoint is missing are not counted in `relations` and increment `skippedLines` in merge mode. A successful `replace` returns `skippedLines: 0`.
 
 ## Export Rules
 

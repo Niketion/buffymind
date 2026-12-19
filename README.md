@@ -5,7 +5,7 @@
   <p>
     <a href="https://github.com/Niketion/buffymind/actions/workflows/ci.yml"><img alt="CI status" src="https://github.com/Niketion/buffymind/actions/workflows/ci.yml/badge.svg?branch=main" /></a>
     <img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-24583D?style=flat-square" />
-    <img alt="Version 1.2.0" src="https://img.shields.io/badge/version-1.2.0-24583D?style=flat-square" />
+    <img alt="Version 1.2.1" src="https://img.shields.io/badge/version-1.2.1-24583D?style=flat-square" />
     <img alt="Node.js 22.19+" src="https://img.shields.io/badge/Node.js-%3E%3D22.19-24583D?style=flat-square&amp;logo=node.js&amp;logoColor=white" />
   </p>
   <p>
