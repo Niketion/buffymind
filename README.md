@@ -43,7 +43,7 @@ flowchart LR
 - **Hybrid search with keyword gating.** `search_memory` (default `mode: "hybrid"`) runs D1 FTS5/BM25 and Vectorize cosine similarity (`@cf/baai/bge-m3`, `SEMANTIC_MIN_SCORE=0.50`) in parallel, verifies every vector candidate against D1 (`model`, `dimensions`, `schema_version`, SHA-256 `contentHash`), filters noisy single-term keyword hits on multi-token queries (requiring at least 2 matched terms or 1 identifier token), and merges results with Reciprocal Rank Fusion (`k=60`).
 - **Automatic fallback.** If `AI`/`VECTORIZE` bindings are absent, disabled (`SEMANTIC_SEARCH_ENABLED=false`), or unavailable, hybrid search falls back to FTS5 keyword search with `fallback: true`.
 - **Async indexing and eventual consistency.** Writes schedule one bounded sync batch in `ctx.waitUntil`. A Cron Trigger (`*/5 * * * *`) reconciles orphans/incompatible vectors and drains pending, retrying, and tombstone rows. Vectorize has an observed visibility lag of 90 to 180 seconds (`VECTORIZE_VISIBILITY_WINDOW_MS=180000`).
-- **Role-separated auth.** `MCP_TOKEN` grants access to the 12 memory tools on `/mcp`. `MCP_ADMIN_TOKEN` exposes `index_status`, `sync_index`, and `GET /identity`.
+- **Role-separated auth.** `MCP_TOKEN` grants access to the 13 ordinary tools on `/mcp` (12 memory tools plus `get_memory_policy`). `MCP_ADMIN_TOKEN` exposes `index_status`, `sync_index`, and `GET /identity` in addition to those tools.
 
 See [Architecture overview](docs/architecture/overview.md), [Hybrid search architecture](docs/architecture/hybrid-search.md), and [Data model](docs/architecture/data-model.md).
 
@@ -97,16 +97,32 @@ curl -H "Authorization: Bearer <MCP_ADMIN_TOKEN>" https://<your-worker>.workers.
 
 BuffyMind is an independent open-source project and not an official Freebuff product.
 
-1. Register a remote Custom MCP named `personal-memory` pointing to `https://<your-worker>.workers.dev/mcp` with `Authorization: Bearer <MCP_TOKEN>` ([guide 08](docs/guides/08-freebuff-custom-mcp.md), [mcp.example.json](freebuff/mcp.example.json)).
-2. Install the `personal-memory` skill from [freebuff/skills/personal-memory/SKILL.md](freebuff/skills/personal-memory/SKILL.md) ([guide 09](docs/guides/09-personal-memory-skill.md)).
-3. Apply the Account Instructions from [freebuff/account-instructions.md](freebuff/account-instructions.md) after replacing the Worker hostname ([guide 10](docs/guides/10-account-instructions.md)).
+1. Register a remote Custom MCP named `personal-memory` pointing to `https://<your-worker>.workers.dev/mcp` with `Authorization: Bearer <MCP_TOKEN>` ([guide 08](docs/guides/08-freebuff-custom-mcp.md), [mcp.example.json](freebuff/mcp.example.json)). Verify that `get_memory_policy` appears in its tool list.
+2. Create the dedicated Cursor bootstrap rule from the repository root:
 
-> [!WARNING]
-> The Freebuff Account Instructions `PUT` endpoint is unofficial and may change without notice. Back up your current Account Instructions and verify the target account before sending a `PUT`.
+```bash
+node scripts/setup-bootstrap.mjs status
+node scripts/setup-bootstrap.mjs apply
+```
+
+The script creates only `~/.cursor/rules/buffymind.mdc` with `alwaysApply: true`, is idempotent, never overwrites unrelated rules, and supports `remove` for safe local cleanup ([guide 10](docs/guides/10-bootstrap-instructions.md), [freebuff/buffymind.mdc](freebuff/buffymind.mdc)).
+
+3. Import it once through the official Freebuff interface: **Settings → Import setup → Import again (if shown) → Scan again → Cursor → buffymind.mdc (Instructions) → Import**. Use only the official user-facing flow; never call private Freebuff APIs. If Freebuff reports a conflict or already imported, keep the existing import; do not rename the file or create a duplicate source to bypass the conflict.
+4. Optionally install the `personal-memory` account skill from [freebuff/skills/personal-memory/SKILL.md](freebuff/skills/personal-memory/SKILL.md) ([guide 09](docs/guides/09-personal-memory-skill.md)). It is not required when the bootstrap rule is imported.
+
+The rule first checks that the `personal-memory` connector is available and enabled. It then calls `get_memory_policy` once and follows the current server policy. If the connector is unavailable, `get_memory_policy` is missing or fails, or the policy returns `enabled: false`, the assistant skips all BuffyMind memory operations, continues normally, does not retry, and does not use other memory servers. Policy updates and deactivation are served by `get_memory_policy` and do not require reimporting the bootstrap. Add `MEMORY_POLICY_ENABLED="true"` (default) to `server/wrangler.jsonc`; set it to `"false"` to deactivate memory without reimporting.
 
 ### 3. Connect another device
 
-Sign in to Freebuff with the same account and verify that the `personal-memory` MCP connector, skill, and Account Instructions are active. Do not create a second Worker or D1 database. See [guide 12](docs/guides/12-second-device.md) or [SETUP_NEW_DEVICE.md](prompts/SETUP_NEW_DEVICE.md).
+Sign in to Freebuff with the same account and verify that the `personal-memory` MCP connector is enabled and the Cursor bootstrap rule is imported. If the bootstrap is not active on the new machine, run `node scripts/setup-bootstrap.mjs apply` and complete the one-time official import; keep an existing import if Freebuff reports a conflict. Do not create a second Worker or D1 database. See [guide 12](docs/guides/12-second-device.md) or [SETUP_NEW_DEVICE.md](prompts/SETUP_NEW_DEVICE.md).
+
+## Fresh Installation, Legacy Migration, Deactivation, Uninstall, and Reactivation
+
+- **Fresh installation:** Follow Quick Start above. Fresh installations do not need legacy migration.
+- **Legacy migration (existing installations only):** If your account has older BuffyMind account instructions or an outdated `personal-memory` skill, back up the current instructions privately and migrate through the official Freebuff interface. Never use private Freebuff APIs from this repository. See [Guide 10](docs/guides/10-bootstrap-instructions.md#legacy-migration-existing-installations-only) and [Guide 09](docs/guides/09-personal-memory-skill.md#legacy-migration-existing-installations-only).
+- **Temporary deactivation:** Disable or remove the `personal-memory` connector in Freebuff, disable the optional skill, or set `MEMORY_POLICY_ENABLED="false"` in `server/wrangler.jsonc` and redeploy. D1 data stays untouched. Imported account instructions may remain but are functionally inactive.
+- **Functional uninstall:** Disable or remove the `personal-memory` connector and optional skill in the official Freebuff interface, then run `node scripts/setup-bootstrap.mjs remove` to delete only the managed `~/.cursor/rules/buffymind.mdc`. Preserve D1 data and Cloudflare resources by default. Imported account instructions may remain but become functionally inactive. See [Guide 18](docs/guides/18-uninstall.md).
+- **Reactivation:** Enable the connector and optional skill, then set `MEMORY_POLICY_ENABLED="true"` or remove the variable and redeploy. No bootstrap reimport is needed. If account instructions were removed through Freebuff support, import the rule again through the official UI.
 
 ## Ready-to-use Prompts
 
@@ -123,6 +139,7 @@ Copy the prompt body below the separator into a new Freebuff chat. Never paste t
 
 | Category | Tools |
 | --- | --- |
+| Policy | `get_memory_policy` (read-only versioned policy with `enabled` flag; current version `1.1.0`; no D1/AI/Vectorize required) |
 | Search | `search_memory` (`hybrid` default, `semantic`, `keyword`; limit 1..20, default 5) |
 | Graph read | `search_nodes`, `open_nodes`, `read_graph` |
 | Graph write | `create_entities`, `add_observations`, `create_relations` |
@@ -154,7 +171,7 @@ Security boundaries:
 | Full index | [docs/INDEX.md](docs/INDEX.md) |
 | Architecture | [Overview](docs/architecture/overview.md), [Hybrid search](docs/architecture/hybrid-search.md), [Data model](docs/architecture/data-model.md) |
 | Reference | [Configuration](docs/reference/configuration.md), [MCP tools](docs/reference/mcp-tools.md), [JSONL format](docs/reference/jsonl-format.md) |
-| Operations | [Hybrid search ops & tuning](docs/guides/19-hybrid-search.md), [Import](docs/guides/13-import-memory.md), [Export](docs/guides/14-export-backup.md), [Disaster recovery](docs/guides/16-disaster-recovery.md) |
+| Operations | [Bootstrap and lifecycle](docs/guides/10-bootstrap-instructions.md), [Hybrid search ops & tuning](docs/guides/19-hybrid-search.md), [Import](docs/guides/13-import-memory.md), [Export](docs/guides/14-export-backup.md), [Disaster recovery](docs/guides/16-disaster-recovery.md), [Uninstall and remove](docs/guides/18-uninstall.md) |
 | Troubleshooting | [docs/troubleshooting/TROUBLESHOOTING.md](docs/troubleshooting/TROUBLESHOOTING.md) |
 | Historical PoC archive | [docs/discovery/INDEX.md](docs/discovery/INDEX.md) |
 

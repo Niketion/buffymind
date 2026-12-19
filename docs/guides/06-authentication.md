@@ -1,7 +1,7 @@
 # 06: Configure Authentication Secrets
 
 BuffyMind uses two Bearer tokens stored as Cloudflare Secrets:
-- `MCP_TOKEN` (required): grants Freebuff access to the 12 ordinary memory tools on `/mcp`. If unset, `/mcp` rejects all requests with `401`.
+- `MCP_TOKEN` (required): grants Freebuff access to the 13 ordinary tools on `/mcp` (12 memory tools plus `get_memory_policy`). If unset, `/mcp` rejects all requests with `401`.
 - `MCP_ADMIN_TOKEN` (recommended): grants CLI access to `index_status`, `sync_index`, and `GET /identity`. Regular AI agents should never receive this token.
 
 ## Generate and set secrets

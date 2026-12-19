@@ -22,6 +22,8 @@ export const searchMemoryInputSchema = z.object({
   limit: z.number().int().min(1).max(MAX_SEARCH_LIMIT).default(5),
 });
 
+export const getMemoryPolicyInputSchema = z.object({});
+
 export const indexStatusInputSchema = z.object({
   scope: scopeOptionalSchema,
 });

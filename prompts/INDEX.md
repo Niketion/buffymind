@@ -15,16 +15,18 @@ Copy one prompt into a new Freebuff chat. Each prompt is self-contained and stat
 | Prompt | Use when | Creates Cloudflare resources? | Related docs |
 | --- | --- | --- | --- |
 | [SETUP_NEW_DEVICE.md](SETUP_NEW_DEVICE.md) | Connecting another machine to an existing BuffyMind instance | No | Guides 08, 09, 10, 12 |
-| [DEPLOY_NEW_INSTANCE.md](DEPLOY_NEW_INSTANCE.md) | Provisioning a new, separate Worker, D1 database, and Vectorize index | Yes | Guides 01 to 10, 19 |
+| [DEPLOY_NEW_INSTANCE.md](DEPLOY_NEW_INSTANCE.md) | Provisioning a new, separate Worker, D1 database, and Vectorize index (fresh installation) | Yes | Guides 01 to 10, 19 |
 | [IMPORT_EXISTING_MEMORY.md](IMPORT_EXISTING_MEMORY.md) | Loading a JSONL knowledge graph into an existing scope | No | Guides 13, 14, 19 |
 | [RECOVERY.md](RECOVERY.md) | Recovering from a lost token, Worker, D1 database, Vectorize index, or Freebuff config | Only if Worker, D1, or Vectorize must be recreated | Guide 16, Troubleshooting |
 
 ## Shared safety rules
 
-- Use only the BuffyMind MCP server `personal-memory`. Do not use `personal-memory-poc` or local memory servers.
+- Use only the BuffyMind MCP server `personal-memory`. Do not use `personal-memory-poc` or local memory servers. If `personal-memory` is unavailable or disabled, `get_memory_policy` is missing or fails, or the policy returns `enabled: false`, skip all BuffyMind memory operations for the conversation, continue normally, do not retry, and do not use alternative memory servers.
 - Do not repeat discovery, PoC, reverse engineering, or benchmarks.
 - Never print, save, or commit secrets, tokens, `wrangler.jsonc` with real IDs, real memory exports, or backups.
-- Preserve unrelated skills, Account Instructions, MCP connectors, and Cloudflare resources.
+- Preserve unrelated Cursor rules, skills, MCP connectors, project instruction files, and Cloudflare resources.
+- Use only Freebuff's official user-facing import flow. Never call private Freebuff APIs, use session tokens, or edit Freebuff accounts through unofficial endpoints.
+- Import the Cursor bootstrap rule once. On an import conflict, keep the existing import; never rename the file or create a duplicate source to bypass a conflict. Policy updates and `MEMORY_POLICY_ENABLED` changes are served by `get_memory_policy` and do not require reimporting. Fresh installations do not need legacy migration; existing accounts with legacy BuffyMind instructions resolve them only through official Freebuff UI controls or support.
 - Default to `import_memory` with `mode: "merge"`. Never run `mode: "replace"` without a fresh backup and explicit user confirmation.
 
 ## Related documentation

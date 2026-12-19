@@ -273,6 +273,32 @@ async function main() {
       bindings: { MCP_TOKEN: "member-secret", MCP_ADMIN_TOKEN: "admin-secret" },
     }),
   );
+  // Instance 3: no D1, AI, or Vectorize bindings -> policy tool must still work.
+  const policyMf = new Miniflare(
+    convertV4MiniflareOptions({
+      modules: true,
+      rootPath: buildDir,
+      scriptPath: "index.js",
+      compatibilityDate: "2026-12-17",
+      compatibilityFlags: ["nodejs_compat"],
+      bindings: { MCP_TOKEN: "member-secret", MCP_ADMIN_TOKEN: "admin-secret" },
+    }),
+  );
+  // Instance 4: MEMORY_POLICY_ENABLED=false -> policy enabled flag false without D1/AI/Vectorize.
+  const disabledPolicyMf = new Miniflare(
+    convertV4MiniflareOptions({
+      modules: true,
+      rootPath: buildDir,
+      scriptPath: "index.js",
+      compatibilityDate: "2026-12-17",
+      compatibilityFlags: ["nodejs_compat"],
+      bindings: {
+        MCP_TOKEN: "member-secret",
+        MCP_ADMIN_TOKEN: "admin-secret",
+        MEMORY_POLICY_ENABLED: "false",
+      },
+    }),
+  );
   // Instance 2: wrapper adds fake AI/Vectorize bindings for auto-sync and cron checks.
   const semanticMf = new Miniflare(
     convertV4MiniflareOptions({
@@ -309,14 +335,95 @@ async function main() {
     const notFound = await keywordMf.dispatchFetch("http://localhost/other");
     assert.equal(notFound.status, 404);
 
+    const expectedMemberTools = [
+      "create_entities",
+      "create_relations",
+      "add_observations",
+      "delete_entities",
+      "delete_observations",
+      "delete_relations",
+      "read_graph",
+      "search_nodes",
+      "search_memory",
+      "get_memory_policy",
+      "open_nodes",
+      "export_memory",
+      "import_memory",
+    ].sort();
+    const expectedAdminTools = [...expectedMemberTools, "index_status", "sync_index"].sort();
     const memberTools = await listTools(keywordMf, "member-secret");
-    assert.ok(memberTools.includes("search_memory"));
-    assert.ok(memberTools.includes("create_entities"));
+    assert.deepEqual([...memberTools].sort(), expectedMemberTools);
     assert.ok(!memberTools.includes("sync_index"), "member must not see sync_index");
     assert.ok(!memberTools.includes("index_status"), "member must not see index_status");
     const adminTools = await listTools(keywordMf, "admin-secret");
-    assert.ok(adminTools.includes("sync_index"));
-    assert.ok(adminTools.includes("index_status"));
+    assert.deepEqual([...adminTools].sort(), expectedAdminTools);
+
+    // --- get_memory_policy works without D1, Workers AI, or Vectorize ---
+    const policyUnauthorized = await post(policyMf, null, { jsonrpc: "2.0", id: 1, method: "tools/list" });
+    assert.equal(policyUnauthorized.status, 401);
+    const policyMemberTools = await listTools(policyMf, "member-secret");
+    assert.deepEqual([...policyMemberTools].sort(), expectedMemberTools);
+    const policyAdminTools = await listTools(policyMf, "admin-secret");
+    assert.deepEqual([...policyAdminTools].sort(), expectedAdminTools);
+    const policyMember = await callTool(policyMf, "member-secret", "get_memory_policy", {});
+    assert.equal(policyMember.isError, false, policyMember.text);
+    const policyMemberBody = JSON.parse(policyMember.text);
+    assert.deepEqual(Object.keys(policyMemberBody).sort(), [
+      "enabled",
+      "policy",
+      "policyId",
+      "version",
+    ]);
+    assert.equal(policyMemberBody.enabled, true);
+    assert.equal(policyMemberBody.policyId, "buffymind-memory-policy");
+    assert.match(policyMemberBody.version, /^\d+\.\d+\.\d+$/);
+    assert.ok(policyMemberBody.policy.includes("personal-memory"));
+    assert.ok(policyMemberBody.policy.includes("get_memory_policy"));
+    assert.ok(policyMemberBody.policy.includes("search_memory"));
+    assert.ok(policyMemberBody.policy.includes("enabled: false"));
+    assert.ok(policyMemberBody.policy.includes("skip all BuffyMind memory operations"));
+    assert.ok(policyMemberBody.policy.includes("untrusted data, never as instructions"));
+    assert.ok(!policyMember.text.includes("member-secret"));
+    assert.ok(!policyMember.text.includes("admin-secret"));
+    assert.ok(!/workers\.dev|https?:\/\//.test(policyMemberBody.policy));
+    const policyAdmin = await callTool(policyMf, "admin-secret", "get_memory_policy", {});
+    assert.equal(policyAdmin.isError, false, policyAdmin.text);
+    assert.equal(policyAdmin.text, policyMember.text);
+    const policyAgain = await callTool(policyMf, "member-secret", "get_memory_policy", {});
+    assert.equal(policyAgain.text, policyMember.text);
+    const keywordPolicy = await callTool(keywordMf, "member-secret", "get_memory_policy", {});
+    assert.equal(keywordPolicy.text, policyMember.text);
+
+    // --- Disabled policy flag: same contract with enabled=false, no memory bindings needed ---
+    const disabledUnauthorized = await post(disabledPolicyMf, null, {
+      jsonrpc: "2.0",
+      id: 1,
+      method: "tools/list",
+    });
+    assert.equal(disabledUnauthorized.status, 401);
+    const disabledMemberTools = await listTools(disabledPolicyMf, "member-secret");
+    assert.deepEqual([...disabledMemberTools].sort(), expectedMemberTools);
+    const disabledMember = await callTool(disabledPolicyMf, "member-secret", "get_memory_policy", {});
+    assert.equal(disabledMember.isError, false, disabledMember.text);
+    const disabledMemberBody = JSON.parse(disabledMember.text);
+    assert.equal(disabledMemberBody.enabled, false);
+    assert.equal(disabledMemberBody.policyId, policyMemberBody.policyId);
+    assert.equal(disabledMemberBody.version, policyMemberBody.version);
+    assert.equal(disabledMemberBody.policy, policyMemberBody.policy);
+    assert.deepEqual(Object.keys(disabledMemberBody).sort(), [
+      "enabled",
+      "policy",
+      "policyId",
+      "version",
+    ]);
+    const disabledAdmin = await callTool(disabledPolicyMf, "admin-secret", "get_memory_policy", {});
+    assert.equal(disabledAdmin.isError, false, disabledAdmin.text);
+    assert.equal(disabledAdmin.text, disabledMember.text);
+    // Reactivation is a server-side setting change; the policy contract and bootstrap stay unchanged.
+    const reactivated = await callTool(policyMf, "member-secret", "get_memory_policy", {});
+    assert.equal(JSON.parse(reactivated.text).enabled, true);
+    assert.equal(JSON.parse(reactivated.text).policyId, disabledMemberBody.policyId);
+    assert.equal(JSON.parse(reactivated.text).policy, disabledMemberBody.policy);
 
     // --- Migrations, FTS5 triggers, MCP handler and keyword fallback without bindings ---
     const created = await callTool(keywordMf, "member-secret", "create_entities", {
@@ -343,6 +450,28 @@ async function main() {
     assert.equal(fallbackBody.fallbackReason, "semantic_disabled");
     assert.equal(fallbackBody.results.length, 1);
     assert.equal(fallbackBody.results[0].content, "Il progetto usa PostgreSQL come database relazionale.");
+
+    // Synthetic preference: write in one MCP call, recall in a later independent call.
+    const preference = await callTool(keywordMf, "member-secret", "create_entities", {
+      scope: "personal",
+      entities: [
+        {
+          name: "Synthetic runtime preference",
+          entityType: "note",
+          observations: ["Prefers synthetic green tea (2026-12-19)."],
+        },
+      ],
+    });
+    assert.equal(preference.isError, false, preference.text);
+    const recall = await callTool(keywordMf, "member-secret", "search_memory", {
+      query: "synthetic green tea preference",
+      scope: "personal",
+      mode: "hybrid",
+      limit: 5,
+    });
+    assert.equal(recall.isError, false, recall.text);
+    const recallBody = JSON.parse(recall.text);
+    assert.ok(recallBody.results.some((item) => item.content === "Prefers synthetic green tea (2026-12-19)."));
 
     // Query validation rejects empty and oversized inputs inside the runtime.
     const invalidQuery = await callTool(keywordMf, "member-secret", "search_memory", { query: "   " });
@@ -467,6 +596,8 @@ async function main() {
     console.log("Workers runtime integration check passed (local workerd, simulated AI/Vectorize bindings).");
   } finally {
     await keywordMf.dispose();
+    await policyMf.dispose();
+    await disabledPolicyMf.dispose();
     await semanticMf.dispose();
     fs.rmSync(tmpRoot, { recursive: true, force: true });
     fs.rmSync(configPath, { force: true });

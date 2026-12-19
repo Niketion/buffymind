@@ -20,8 +20,16 @@
     "cronSchedule": "*/5 * * * *"
   },
   "freebuff": {
+    "mcpServerName": "personal-memory",
+    "bootstrapRuleFile": "freebuff/buffymind.mdc",
+    "cursorRulePath": "~/.cursor/rules/buffymind.mdc",
+    "setupScript": "scripts/setup-bootstrap.mjs",
+    "policyTool": "get_memory_policy",
+    "policyId": "buffymind-memory-policy",
+    "policyVersion": "1.1.0",
+    "policyEnabledEnvVar": "MEMORY_POLICY_ENABLED",
     "skill": "personal-memory",
     "skillFile": "freebuff/skills/personal-memory/SKILL.md",
-    "accountInstructionsFile": "freebuff/account-instructions.md"
+    "importFlow": "Settings > Import setup > Import again (if shown) > Scan again > Cursor > buffymind.mdc (Instructions) > Import"
   }
 }

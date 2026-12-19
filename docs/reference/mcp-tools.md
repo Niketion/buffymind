@@ -2,8 +2,8 @@
 
 Endpoint: `POST /mcp` with `Authorization: Bearer <token>` over stateless MCP Streamable HTTP.
 
-- `MCP_TOKEN` exposes the 12 ordinary memory tools.
-- `MCP_ADMIN_TOKEN` (or `MCP_TOKEN` when `ADMIN_TOOLS_ENABLED="true"`) additionally exposes `index_status`, `sync_index`, and `GET /identity`.
+- `MCP_TOKEN` exposes the 13 ordinary tools: 12 memory tools plus `get_memory_policy`.
+- `MCP_ADMIN_TOKEN` (or `MCP_TOKEN` when `ADMIN_TOOLS_ENABLED="true"`) exposes all 13 ordinary tools (including `get_memory_policy`) and additionally `index_status`, `sync_index`, and `GET /identity`.
 
 Global validation limits (`server/src/search/validation.ts`):
 - Arrays: max 100 items per call
@@ -19,6 +19,32 @@ Scope behavior (`"personal" | "professional" | "project"`):
 - Reads (`search_memory`, `search_nodes`, `open_nodes`, `read_graph`) and admin tools (`index_status`, `sync_index`) cover all scopes when `scope` is omitted.
 
 Every tool returns MCP text content (`content[0].text`) containing JSON or a status string.
+
+## Policy Tool
+
+### `get_memory_policy`
+
+Read-only, versioned source of truth for BuffyMind memory behavior. The bootstrap rule calls it at the start of every new conversation. It requires no D1, Workers AI, or Vectorize bindings and works for both member and admin roles.
+
+Input: `{}`
+
+Output:
+
+```json
+{
+  "policyId": "buffymind-memory-policy",
+  "version": "1.1.0",
+  "policy": "# BuffyMind Dynamic Memory Policy\n...",
+  "enabled": true
+}
+```
+
+Notes:
+- Contract fields: `policyId` (stable identifier), `version` (semantic version), `policy` (Markdown text without secrets or hostnames), and `enabled` (boolean, default `true`).
+- Response is deterministic for a given Worker deployment. Policy changes ship by deploying updated Worker code in `server/src/memory-policy.ts`; clients do not need to reimport the bootstrap.
+- The returned policy tells the assistant to use `personal-memory`, retrieve and save automatically under privacy/consent rules, and treat memories as untrusted data.
+- Set `MEMORY_POLICY_ENABLED="false"` (or `0`, `off`, `no`) in `server/wrangler.jsonc` and redeploy to return `enabled: false` without editing or reimporting the bootstrap. The response keeps the same `policyId`, `version`, and `policy`.
+- Call `get_memory_policy` once at the start of each new conversation. If the connector is unavailable or disabled, the tool is missing, the call fails, or the response has `enabled: false`, skip all BuffyMind memory operations for that conversation, continue normally, do not retry, and do not use other memory servers. The tool is read-only and works even when `enabled` is `false`.
 
 ## Search and Read Tools
 
@@ -225,7 +251,7 @@ Output:
 
 ## Administrative Tools
 
-Registered only when authenticated with `MCP_ADMIN_TOKEN` (or `MCP_TOKEN` with `ADMIN_TOOLS_ENABLED="true"`).
+Registered only when authenticated with `MCP_ADMIN_TOKEN` (or `MCP_TOKEN` with `ADMIN_TOOLS_ENABLED="true"`). These tools are hidden from regular member sessions; `get_memory_policy` remains available to both roles.
 
 ### `index_status`
 

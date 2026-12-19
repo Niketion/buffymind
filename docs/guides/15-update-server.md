@@ -38,7 +38,7 @@ curl -H "Authorization: Bearer <MCP_ADMIN_TOKEN>" https://<worker-host>/identity
 ```
 
 6. If `MCP_ADMIN_TOKEN` is not set yet, add it (`npx wrangler secret put MCP_ADMIN_TOKEN`).
-7. Update your Freebuff skill (`freebuff/skills/personal-memory/SKILL.md`) and Account Instructions (`freebuff/account-instructions.md`) if they changed ([Guides 09](09-personal-memory-skill.md) and [10](10-account-instructions.md)). Repository updates never modify your active Freebuff account automatically.
+7. **Policy updates, deactivation, and reactivation:** memory rules live in `server/src/memory-policy.ts` and are served by `get_memory_policy` with an `enabled` flag. After deploying the updated Worker, clients fetch the new policy on their next conversation. Do not reimport the Cursor bootstrap rule. Set `MEMORY_POLICY_ENABLED="false"` in `server/wrangler.jsonc` and redeploy to temporarily deactivate memory; set it to `"true"` or remove it and redeploy to reactivate. D1 data stays intact. If your account uses the optional `personal-memory` skill ([Guide 09](09-personal-memory-skill.md)), update it only when the pointer itself changes; repository updates never modify your active Freebuff account automatically. Fresh installations do not need legacy migration; existing accounts with legacy BuffyMind instructions follow [Guide 10](10-bootstrap-instructions.md#3-legacy-migration-existing-installations-only). Functional uninstall is described in [Guide 18](18-uninstall.md).
 
 ## Rollback
 
@@ -49,4 +49,4 @@ cd server
 npx wrangler rollback
 ```
 
-To disable semantic search without touching D1 data, set `SEMANTIC_SEARCH_ENABLED="false"` and redeploy.
+To disable semantic search without touching D1 data, set `SEMANTIC_SEARCH_ENABLED="false"` and redeploy. To deactivate or reactivate memory policy without touching D1 data or reimporting the bootstrap, set `MEMORY_POLICY_ENABLED="false"` or `"true"` and redeploy.

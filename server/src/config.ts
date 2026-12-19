@@ -26,6 +26,8 @@ export interface AppEnv {
   MCP_ADMIN_TOKEN?: string;
   /** Explicit opt-in for single-token deployments: grants maintenance tools to MCP_TOKEN. */
   ADMIN_TOOLS_ENABLED?: string;
+  /** Set to false/0/off/no to deactivate memory policy without reimporting bootstrap. */
+  MEMORY_POLICY_ENABLED?: string;
   AI?: Ai;
   VECTORIZE?: VectorizeIndex;
   SEMANTIC_SEARCH_ENABLED?: string;
@@ -60,6 +62,7 @@ export interface AppConfig {
   visibilityWindowMs: number;
   rebuildCooldownMs: number;
   adminToolsEnabled: boolean;
+  memoryPolicyEnabled: boolean;
 }
 
 function parseNumber(value: string | undefined, fallback: number, min: number, max: number): number {
@@ -79,6 +82,8 @@ export function loadConfig(env: AppEnv): AppConfig {
   const explicitlyDisabled = flag === "false" || flag === "0" || flag === "off" || flag === "no";
   const model = env.EMBEDDING_MODEL?.trim();
   const adminFlag = env.ADMIN_TOOLS_ENABLED?.trim().toLowerCase();
+  const policyFlag = env.MEMORY_POLICY_ENABLED?.trim().toLowerCase();
+  const policyDisabled = policyFlag === "false" || policyFlag === "0" || policyFlag === "off" || policyFlag === "no";
 
   return {
     embeddingModel: model || DEFAULT_EMBEDDING_MODEL,
@@ -103,5 +108,6 @@ export function loadConfig(env: AppEnv): AppConfig {
     ),
     rebuildCooldownMs: parseInteger(env.REBUILD_COOLDOWN_MS, DEFAULT_REBUILD_COOLDOWN_MS, 0, 86_400_000),
     adminToolsEnabled: adminFlag === "true",
+    memoryPolicyEnabled: !policyDisabled,
   };
 }

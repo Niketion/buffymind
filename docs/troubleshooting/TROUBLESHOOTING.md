@@ -15,7 +15,7 @@ Single troubleshooting reference for BuffyMind v1.1.0.
 | `no such column: schema_version` / `no such table: index_meta` | Migration `0003_hardening.sql` not applied | Apply remote migrations |
 | `no such table: vector_tombstones` | Migration `0004_vector_tombstones.sql` not applied | Apply remote migrations |
 | Invalid `database_id` | Placeholder left in `server/wrangler.jsonc` | Copy the UUID from `npx wrangler d1 list` |
-| MCP tools missing in Freebuff | Custom MCP not registered, disabled, or wrong token | Verify connector name `personal-memory`, URL, Bearer header, and enabled toggle |
+| MCP tools missing in Freebuff | Custom MCP not registered, disabled, or wrong token | Verify connector name `personal-memory`, URL, Bearer header, and enabled toggle; confirm `get_memory_policy` is listed |
 | `index_status` / `sync_index` not found | Called with `MCP_TOKEN` | Use `MCP_ADMIN_TOKEN` from the CLI (`BUFFYMIND_MCP_ADMIN_TOKEN`) |
 | `Rebuild rate limited` | Atomic `REBUILD_COOLDOWN_MS` (default 10 min) active | Wait for `retryAfterSeconds` or run normal `sync-index --limit 20` batches |
 | `state: "degraded"` in `index_status` | Exhausted jobs or incompatible vectors (model/dim/schema mismatch) | Inspect `lastError` and counts; run `sync-index --retry-exhausted` or `--rebuild` |
@@ -28,7 +28,17 @@ Single troubleshooting reference for BuffyMind v1.1.0.
 | Host rejected by MCP handler | Custom domain not in `allowedHostnames` | Use `*.workers.dev` or add `allowedHostnames` to `createMcpHandler` in `server/src/index.ts` |
 | `create_entities` skips items | Entity name already exists in scope | Use `add_observations` or target another scope |
 | `import_memory` reports `skippedLines > 0` | Invalid JSON or missing required fields | Validate against [JSONL format](../reference/jsonl-format.md) and re-import corrected lines with `merge` |
-| Skill not loaded at chat start | Skill disabled or missing Account Instructions | Enable `personal-memory` skill and check Account Instructions ([Guides 09](../guides/09-personal-memory-skill.md), [10](../guides/10-account-instructions.md)) |
+| `buffymind.mdc` missing in Import setup | Rule file missing, invalid frontmatter, or future Freebuff import format change | Run `node scripts/setup-bootstrap.mjs status` then `apply`, confirm `alwaysApply: true`, click **Scan again**. Never rename the file or create duplicate sources. If the importer no longer lists Cursor rules, check [Guide 10](../guides/10-bootstrap-instructions.md) and use project `AGENTS.md`/`CLAUDE.md` fallback |
+| `get_memory_policy` not called at chat start | Connector disabled/missing, rule not imported, or model ignored the instruction | Verify `personal-memory` connector, complete the one-time import ([Guide 10](../guides/10-bootstrap-instructions.md)), and test in a new chat. Instruction following is not deterministic. If the connector is unavailable, the tool is missing or fails, or policy returns `enabled: false`, skipping memory is expected |
+| `get_memory_policy` returns `enabled: false` | `MEMORY_POLICY_ENABLED` set to `false`, `0`, `off`, or `no` on the Worker | Intentional temporary deactivation. Set `"true"` or remove the variable and redeploy to reactivate; no bootstrap reimport is needed. D1 data is untouched ([Guide 10](../guides/10-bootstrap-instructions.md#5-temporary-deactivation)) |
+| `get_memory_policy` missing or call fails | Connector disabled, wrong connector name or URL, bad token, or older Worker without the tool | The agent skips all BuffyMind memory operations for the conversation, continues normally, does not retry, and does not use alternative memory servers. Verify the connector URL and member token, deploy current Worker code, then start a new conversation |
+| Legacy BuffyMind account instructions or outdated `personal-memory` skill | Existing installation from before the versioned bootstrap policy | Back up current instructions privately. Update the skill only through the official Freebuff Skill editor ([Guide 09](../guides/09-personal-memory-skill.md#legacy-migration-existing-installations-only)). Reset account instructions only through an official Freebuff control or explicit Freebuff support authorization; otherwise report blocked pending support. Never call private Freebuff APIs. Fresh installations do not need migration ([Guide 10](../guides/10-bootstrap-instructions.md#3-legacy-migration-existing-installations-only)) |
+| Imported account instructions remain after uninstall | Local script cannot change account-side imports | This is expected. They become functionally inactive when the connector is removed or `enabled: false`. Keep them or ask Freebuff support to remove them; do not use private APIs ([Guide 18](../guides/18-uninstall.md)) |
+| Import setup shows conflict or already imported | Same source was already imported or its text changed between scans | Keep the existing import. Do not rename the file, create a second source, or call private Freebuff APIs; policy updates are served by `get_memory_policy` without reimport |
+| Existing unrelated `buffymind.mdc` | A user file already uses the dedicated name | Script reports conflict and leaves it unchanged. Review or move it manually before running `apply` |
+| `personal-memory` connector unavailable | Connector disabled, wrong name, URL, or member token | Chat skips all BuffyMind memory operations and continues normally without retrying or using other memory servers. Fix the connector in Freebuff before the next conversation, or re-enable it to reactivate without reimporting the bootstrap |
+| Memory deactivated after uninstall | Connector removed, optional skill disabled, local rule removed, or server flag off | D1 data and Cloudflare resources are preserved by default. To reactivate, enable the connector and skill, set `MEMORY_POLICY_ENABLED="true"` or remove it and redeploy; no bootstrap reimport is needed ([Guide 18](../guides/18-uninstall.md#reactivation)) |
+| Optional `personal-memory` skill not loaded | Skill disabled, missing, or not needed | The Cursor bootstrap rule is the primary integration; enable the skill only if you want it ([Guide 09](../guides/09-personal-memory-skill.md)). Existing legacy skills must be updated through the official Freebuff Skill editor |
 | D1 SQL export fails | D1 SQL export does not support FTS5 virtual tables | Use `node scripts/buffymind.mjs export-all backups/` ([Guide 14](../guides/14-export-backup.md)) |
 
 ## Diagnostic commands
@@ -45,9 +55,10 @@ npx wrangler d1 execute buffymind-db --remote --command "SELECT scope, COUNT(*) 
 npx wrangler vectorize info buffymind-memory
 ```
 
-Admin identity and index checks:
+Local bootstrap and admin identity/index checks:
 
 ```bash
+node scripts/setup-bootstrap.mjs status
 curl -i -H "Authorization: Bearer $BUFFYMIND_MCP_ADMIN_TOKEN" "https://<worker-host>/identity"
 
 node scripts/buffymind.mjs index-status

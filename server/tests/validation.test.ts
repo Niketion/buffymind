@@ -4,6 +4,7 @@ import {
   createEntitiesInputSchema,
   createRelationsInputSchema,
   deleteEntitiesInputSchema,
+  getMemoryPolicyInputSchema,
   importMemoryInputSchema,
   indexStatusInputSchema,
   openNodesInputSchema,
@@ -44,7 +45,8 @@ describe("search_memory input validation", () => {
     expect(searchMemoryInputSchema.safeParse({ query: "x", limit: "5" }).success).toBe(false);
   });
 
-  it("validates index maintenance inputs", () => {
+  it("validates index maintenance and policy inputs", () => {
+    expect(getMemoryPolicyInputSchema.parse({})).toEqual({});
     expect(indexStatusInputSchema.parse({})).toEqual({});
     expect(indexStatusInputSchema.safeParse({ scope: "bad" }).success).toBe(false);
     expect(syncIndexInputSchema.parse({})).toEqual({ limit: 10, rebuild: false });

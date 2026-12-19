@@ -11,7 +11,7 @@ flowchart LR
     W --> A{"Bearer auth + role"}
     A -->|"invalid"| E["401 Unauthorized"]
     A -->|"member or admin"| H["createMcpHandler (stateless)"]
-    H --> S["12 memory tools"]
+    H --> S["13 ordinary tools (12 memory + get_memory_policy)"]
     H -->|"admin only"| ADM["index_status / sync_index"]
     S --> D[("Cloudflare D1 (DB binding)")]
     S -->|"search_memory"| R["Hybrid search engine"]
@@ -33,13 +33,14 @@ flowchart LR
 | --- | --- | --- |
 | Worker entry | `server/src/index.ts` | `/mcp` and `/identity` routing, constant-time Bearer auth (`member`/`admin`), tool registration, `scheduled()` cron handler |
 | Graph storage | `server/src/db.ts` | D1 queries, atomic `db.batch()` writes, `search_nodes`, JSONL import/export |
+| Dynamic policy | `server/src/memory-policy.ts` | Single versioned memory policy source (`get_memory_policy`) with `enabled` flag from `MEMORY_POLICY_ENABLED`; no D1, AI, or Vectorize dependency |
 | Search engine | `server/src/search/` | FTS5/BM25 keyword search, Workers AI + Vectorize semantic search, multi-token hybrid gating, RRF (`k=60`), fallback, Zod schemas |
 | Embeddings | `server/src/embeddings/` | `EmbeddingProvider` interface, text builder, schema version (`v1`), Workers AI adapter with batching and timeouts |
 | Vector indexing | `server/src/indexing/` | Persistent queue worker (`sync.ts`), leases/fencing, tombstones + double `getByIds` confirmation, status/rebuild/cooldown/reconciliation (`reindex.ts`) |
 | Configuration | `server/src/config.ts` | Env parsing, clamping, defaults, feature flag |
 | Migrations | `server/migrations/0001` to `0006` | Graph schema, FTS5 + sync queues, hardening (`schema_version`, `exhausted_at`, `index_meta`), `vector_tombstones`, retry-reset trigger, `entity_type` reindex trigger |
 | Wrangler config | `server/wrangler.jsonc.example` | `DB` binding, optional `AI` and `VECTORIZE` bindings, Cron Trigger `*/5 * * * *`, calibrated v1.1.0 defaults |
-| Freebuff assets | `freebuff/` | Custom MCP template, `personal-memory` skill, Account Instructions |
+| Freebuff assets | `freebuff/`, `scripts/setup-bootstrap.mjs` | Cursor bootstrap rule (`buffymind.mdc`), optional `personal-memory` skill pointer, Custom MCP template, local Cursor rule setup helper |
 | CLI & benchmark | `scripts/buffymind.mjs`, `scripts/benchmark-staging.mjs` | Export/import/search/admin CLI and opt-in staging benchmark |
 
 ## Request Flow
@@ -53,6 +54,7 @@ flowchart LR
    - Missing `MCP_TOKEN` or no match: `401` with `{"error":"unauthorized"}` and `WWW-Authenticate: Bearer realm="buffymind"`.
 3. **MCP dispatch**: `createMcpHandler(() => createServer(env, ctx, role), { route: "/mcp" })` handles stateless JSON-RPC requests (`POST /mcp`). `GET /mcp` and `DELETE /mcp` return `405 Method Not Allowed`.
 4. **Tool execution**:
+   - `get_memory_policy` returns the versioned policy and `enabled` flag from `server/src/memory-policy.ts` without D1, Workers AI, or Vectorize access; it is registered for both member and admin roles. When `MEMORY_POLICY_ENABLED` is false, the response has `enabled: false` so clients skip memory operations without reimporting the bootstrap.
    - Graph write tools (`create_entities`, `add_observations`, `delete_entities`, `delete_observations`, `import_memory`) commit atomically to D1 and schedule one bounded vector sync batch in `ctx.waitUntil()`.
    - `search_memory` runs FTS5 keyword search and/or Workers AI + Vectorize semantic search, verifying every semantic hit against D1.
    - `index_status` and `sync_index` are registered only when `role === "admin"`.
@@ -63,6 +65,7 @@ flowchart LR
 - **Stateless MCP**: No Durable Objects, KV, R2, or Queues. Each request is independent.
 - **Host/Origin validation**: The Agents SDK handler allows `localhost` and `*.workers.dev` by default. Using a custom domain requires adding `allowedHostnames` to `createMcpHandler` in `server/src/index.ts`.
 - **Optional semantic layer**: Removing the `ai`, `vectorize`, and `triggers` blocks (or setting `SEMANTIC_SEARCH_ENABLED="false"`) leaves a working keyword-only server on D1 + FTS5.
+- **Policy opt-out**: Setting `MEMORY_POLICY_ENABLED="false"` makes `get_memory_policy` return `enabled: false` without changing the bootstrap; the optional skill and bootstrap skip all memory operations, do not retry, and do not use other memory servers.
 
 ## Security Boundaries
 

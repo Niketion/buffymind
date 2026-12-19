@@ -5,7 +5,7 @@
 - [Architecture overview](architecture/overview.md): Worker components, `/mcp` and `/identity` routing, role-based Bearer auth, stateless MCP transport, Cron Trigger.
 - [Hybrid search architecture](architecture/hybrid-search.md): FTS5/BM25 keyword search, Workers AI BGE-M3 + Vectorize semantic search, multi-token keyword gating, RRF fusion, tombstones and double `getByIds` confirmation, atomic rebuild cooldown, benchmark metrics.
 - [Data model](architecture/data-model.md): D1 tables, migrations `0001` through `0006`, FTS5 virtual table, vector queues and tombstones, `index_meta`, triggers, scopes, deduplication.
-- [MCP tools reference](reference/mcp-tools.md): 12 ordinary tools + 2 admin tools (`index_status`, `sync_index`), input schemas, limits, and error codes.
+- [MCP tools reference](reference/mcp-tools.md): 13 ordinary tools (12 memory tools + `get_memory_policy`) + 2 admin tools (`index_status`, `sync_index`), input schemas, limits, and error codes.
 - [Configuration reference](reference/configuration.md): Wrangler bindings, Worker `vars`, Cloudflare secrets, CLI and staging env vars, Node.js requirements.
 - [JSONL format reference](reference/jsonl-format.md): `@modelcontextprotocol/server-memory` import/export format and rules.
 - [Troubleshooting](troubleshooting/TROUBLESHOOTING.md): single troubleshooting reference for HTTP, D1, Vectorize, sync queues, tombstones, cron, and Freebuff issues.
@@ -21,8 +21,8 @@
 06. [Configure authentication secrets](guides/06-authentication.md)
 07. [Deploy the MCP server](guides/07-deploy-server.md)
 08. [Register the Custom MCP in Freebuff](guides/08-freebuff-custom-mcp.md)
-09. [Configure the `personal-memory` skill](guides/09-personal-memory-skill.md)
-10. [Configure Account Instructions](guides/10-account-instructions.md)
+09. [Optional `personal-memory` account skill](guides/09-personal-memory-skill.md)
+10. [Configure, deactivate, uninstall, and reactivate the bootstrap rule](guides/10-bootstrap-instructions.md)
 11. [Daily memory use](guides/11-daily-use.md)
 12. [Connect a second device](guides/12-second-device.md)
 13. [Import existing MCP memory](guides/13-import-memory.md)
@@ -30,7 +30,7 @@
 15. [Update the server](guides/15-update-server.md)
 16. [Restore and disaster recovery](guides/16-disaster-recovery.md)
 17. [Troubleshooting](troubleshooting/TROUBLESHOOTING.md) (consolidated into the single troubleshooting reference)
-18. [Uninstall and remove](guides/18-uninstall.md)
+18. [Deactivate, uninstall, and reactivate](guides/18-uninstall.md)
 19. [Hybrid search operations and tuning](guides/19-hybrid-search.md)
 
 ## Operational Prompts
@@ -40,7 +40,7 @@ Index: [prompts/INDEX.md](../prompts/INDEX.md)
 | Task | Prompt | Related Guides |
 | --- | --- | --- |
 | Connect another machine to an existing instance | [SETUP_NEW_DEVICE.md](../prompts/SETUP_NEW_DEVICE.md) | 08, 09, 10, 12 |
-| Deploy a new separate instance from scratch | [DEPLOY_NEW_INSTANCE.md](../prompts/DEPLOY_NEW_INSTANCE.md) | 01 to 10, 19 |
+| Deploy a new separate instance from scratch (fresh installation) | [DEPLOY_NEW_INSTANCE.md](../prompts/DEPLOY_NEW_INSTANCE.md) | 01 to 10, 19 |
 | Import a JSONL knowledge graph | [IMPORT_EXISTING_MEMORY.md](../prompts/IMPORT_EXISTING_MEMORY.md) | 13, 14, 19 |
 | Recover after token, Worker, D1, Vectorize, or config loss | [RECOVERY.md](../prompts/RECOVERY.md) | 16, Troubleshooting |
 

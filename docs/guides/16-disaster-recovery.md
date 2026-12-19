@@ -74,7 +74,24 @@ node scripts/buffymind.mjs index-status
 
 ## E. Freebuff configuration lost
 
-Re-register the `personal-memory` Custom MCP ([Guide 08](08-freebuff-custom-mcp.md)), enable the skill from `freebuff/skills/personal-memory/SKILL.md` ([Guide 09](09-personal-memory-skill.md)), and restore the BuffyMind Account Instructions block ([Guide 10](10-account-instructions.md)), preserving all unrelated settings.
+1. Re-register the `personal-memory` Custom MCP ([Guide 08](08-freebuff-custom-mcp.md)), preserving all unrelated connectors.
+2. Create the local Cursor bootstrap rule without overwriting anything else:
+
+```bash
+node scripts/setup-bootstrap.mjs status
+node scripts/setup-bootstrap.mjs apply
+```
+
+3. Import it once through **Settings → Import setup → Import again (if shown) → Scan again → Cursor → buffymind.mdc (Instructions) → Import** ([Guide 10](10-bootstrap-instructions.md)). If the import still exists, keep it; do not rename or recreate the file to bypass a conflict. Fresh installations do not need legacy migration. If the account still has older BuffyMind account instructions, back them up privately and resolve them only through official Freebuff UI or support; never use private Freebuff APIs from this repository.
+4. The optional `personal-memory` skill can be restored from `freebuff/skills/personal-memory/SKILL.md` ([Guide 09](09-personal-memory-skill.md)); it is not required for the bootstrap rule.
+5. Open a new chat and confirm `get_memory_policy` is called on `personal-memory` and returns `enabled: true` (or `enabled: false` if the server is temporarily deactivated). If the connector is unavailable or disabled, the tool is missing or fails, or the policy returns `enabled: false`, the agent skips memory operations, continues normally, does not retry, and does not use other memory servers.
+
+## F. Deactivation, uninstall, and reactivation
+
+- **Temporary deactivation:** Disable or remove the `personal-memory` connector and disable the optional skill in Freebuff, or set `MEMORY_POLICY_ENABLED="false"` in `server/wrangler.jsonc` and redeploy. D1 data stays untouched. Imported account instructions may remain but are functionally inactive, and no bootstrap reimport is needed.
+- **Functional uninstall:** Disable or remove the connector and optional skill, then run `node scripts/setup-bootstrap.mjs remove` to delete only the managed local `~/.cursor/rules/buffymind.mdc`. Preserve D1 data and Cloudflare resources by default. See [Guide 18](18-uninstall.md).
+- **Reactivation:** Enable the connector and optional skill, set `MEMORY_POLICY_ENABLED="true"` or remove the variable, and redeploy. No bootstrap reimport is needed unless the account-side instructions were removed through Freebuff support.
+- **Legacy migration:** Existing installations with older BuffyMind account instructions or an outdated skill follow [Guide 10](10-bootstrap-instructions.md#3-legacy-migration-existing-installations-only). Fresh installations skip it.
 
 ## Automated DR verification
 
