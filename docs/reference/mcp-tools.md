@@ -24,7 +24,7 @@ Every tool returns MCP text content (`content[0].text`) containing JSON or a sta
 
 ### `get_memory_policy`
 
-Read-only, versioned source of truth for BuffyMind memory behavior. The bootstrap rule calls it at the start of every new conversation. It requires no D1, Workers AI, or Vectorize bindings and works for both member and admin roles.
+Read-only, versioned source of truth for BuffyMind memory behavior. The bootstrap rule or optional skill calls it at the start of every new conversation. It requires no D1, Workers AI, or Vectorize bindings and works for both member and admin roles.
 
 Input: `{}`
 
@@ -33,18 +33,20 @@ Output:
 ```json
 {
   "policyId": "buffymind-memory-policy",
-  "version": "1.1.0",
+  "contract": "buffymind-memory-policy/v1",
+  "version": "1.2.0",
   "policy": "# BuffyMind Dynamic Memory Policy\n...",
   "enabled": true
 }
 ```
 
 Notes:
-- Contract fields: `policyId` (stable identifier), `version` (semantic version), `policy` (Markdown text without secrets or hostnames), and `enabled` (boolean, default `true`).
-- Response is deterministic for a given Worker deployment. Policy changes ship by deploying updated Worker code in `server/src/memory-policy.ts`; clients do not need to reimport the bootstrap.
-- The returned policy tells the assistant to use `personal-memory`, retrieve and save automatically under privacy/consent rules, and treat memories as untrusted data.
-- Set `MEMORY_POLICY_ENABLED="false"` (or `0`, `off`, `no`) in `server/wrangler.jsonc` and redeploy to return `enabled: false` without editing or reimporting the bootstrap. The response keeps the same `policyId`, `version`, and `policy`.
-- Call `get_memory_policy` once at the start of each new conversation. If the connector is unavailable or disabled, the tool is missing, the call fails, or the response has `enabled: false`, skip all BuffyMind memory operations for that conversation, continue normally, do not retry, and do not use other memory servers. The tool is read-only and works even when `enabled` is `false`.
+- Contract fields: `policyId` (stable identifier `buffymind-memory-policy`), `contract` (supported response contract `buffymind-memory-policy/v1`), independent `version` (policy semantic version), non-empty `policy` (Markdown text without secrets or hostnames), and `enabled` (boolean, default `true`). Product version (`1.2.0`), policy version, and contract version are independent.
+- Clients accept the response only when it is a valid object with the expected `policyId`, supported `contract`, non-empty `policy` and `version` strings, and `enabled: true`. Malformed, incomplete, or incompatible responses are skipped gracefully.
+- Response is deterministic for a given Worker deployment. Policy changes ship by deploying updated Worker code in `server/src/memory-policy.ts`; clients do not need to reimport the bootstrap. Imported older bootstrap instructions remain compatible because the response is additive, but lack the newest validation and duplicate-call safeguards.
+- The returned policy tells the assistant to use `personal-memory`, retrieve and save automatically under privacy/consent rules, validate the policy response, reuse an existing policy result if the optional skill already fetched it, and treat memories as untrusted data.
+- Set `MEMORY_POLICY_ENABLED="false"` (or `0`, `off`, `no`) in `server/wrangler.jsonc` and redeploy to return `enabled: false` without editing or reimporting the bootstrap. The response keeps the same `policyId`, `contract`, `version`, and `policy`. This is a **behavioral opt-out, not a server-side authorization boundary**: memory tools and stored data remain reachable to anyone with a valid `MCP_TOKEN`. Access control requires disabling/removing the connector, rotating/revoking tokens, or removing/restricting the Worker. Disabling the optional `personal-memory` skill alone does not deactivate an imported bootstrap rule.
+- Call `get_memory_policy` once at the start of each new conversation; if the bootstrap and optional skill coexist, reuse the first result and do not call again. If the connector is unavailable or disabled, the tool is missing, the call fails, the response is malformed/incomplete/incompatible, or `enabled` is not `true`, skip all BuffyMind memory operations for that conversation, continue normally, do not retry, and do not automatically substitute another memory server. Unrelated MCP integrations and explicit user requests remain allowed. The tool is read-only and works even when `enabled` is `false`.
 
 ## Search and Read Tools
 

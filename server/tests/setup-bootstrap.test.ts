@@ -35,6 +35,10 @@ function rulePath(home: string) {
   return path.join(home, ".cursor", "rules", "buffymind.mdc");
 }
 
+function createDirLink(target: string, link: string) {
+  fs.symlinkSync(target, link, process.platform === "win32" ? "junction" : "dir");
+}
+
 describe("setup-bootstrap Cursor rule helper", () => {
   it("reports an absent configuration read-only and proposes the dedicated Cursor rule", async () => {
     const home = tempHome();
@@ -173,16 +177,23 @@ describe("setup-bootstrap Cursor rule helper", () => {
     expect(fs.readFileSync(path.join(home, ".cursor", "rules"), "utf8")).toBe("not a directory");
   });
 
-  it("ships an opt-out bootstrap and pointer skill that skip memory without retries", () => {
+  it("ships a minimal validated bootstrap and pointer skill that skip invalid or disabled policy responses once", () => {
     const template = fs.readFileSync(TEMPLATE, "utf8");
-    expect(template).toContain("First check whether the `personal-memory` MCP connector is available and enabled.");
+    expect(template).toContain("Check whether `personal-memory` is available and enabled.");
     expect(template).toContain("connector is unavailable or disabled");
     expect(template).toContain("get_memory_policy` is missing");
-    expect(template).toContain("enabled: false");
+    expect(template).toContain('policyId: "buffymind-memory-policy"');
+    expect(template).toContain('contract: "buffymind-memory-policy/v1"');
+    expect(template).toContain("non-empty `policy` string");
+    expect(template).toContain("non-empty `version` string");
+    expect(template).toContain("enabled: true");
+    expect(template).toMatch(/malformed, incomplete or incompatible/i);
+    expect(template).toContain("reuse that result and do not call `get_memory_policy` again");
     expect(template).toContain("skip all BuffyMind memory operations for this conversation");
     expect(template).toContain("Continue normally.");
-    expect(template).toContain("Do not retry.");
-    expect(template).toContain("Do not use other memory servers.");
+    expect(template).toContain("Do not retry");
+    expect(template).toContain("do not automatically substitute another memory server");
+    expect(template).toContain("Unrelated MCP integrations and explicit user requests remain allowed");
     expect(template).not.toMatch(/retry at most once/i);
     expect(template).not.toMatch(/workers\.dev|Bearer\s+/);
 
@@ -192,11 +203,158 @@ describe("setup-bootstrap Cursor rule helper", () => {
     );
     expect(skill).toContain("name: personal-memory");
     expect(skill).toContain("get_memory_policy");
-    expect(skill).toContain("enabled: false");
-    expect(skill).toContain("Do not retry.");
-    expect(skill).toContain("Do not use other memory servers.");
+    expect(skill).toContain('policyId: "buffymind-memory-policy"');
+    expect(skill).toContain('contract: "buffymind-memory-policy/v1"');
+    expect(skill).toContain("non-empty `policy` string");
+    expect(skill).toContain("non-empty `version` string");
+    expect(skill).toContain("enabled: true");
+    expect(skill).toMatch(/malformed, incomplete, incompatible/i);
+    expect(skill).toContain("do not call `get_memory_policy` again");
+    expect(skill).toContain("Do not retry");
+    expect(skill).toContain("do not automatically substitute another memory server");
+    expect(skill).toContain("Unrelated MCP integrations and explicit user requests remain allowed");
+    expect(skill).toContain("Disabling this optional skill does not deactivate an imported bootstrap rule.");
     expect(skill).not.toMatch(/retry at most once/i);
     expect(skill).not.toMatch(/workers\.dev|Bearer\s+|MCP_TOKEN/);
+  });
+
+  it("refuses a symbolic link or Windows junction at .cursor/rules and preserves the link target", async () => {
+    const home = tempHome();
+    const outside = path.join(home, "outside-rules");
+    fs.mkdirSync(outside, { recursive: true });
+    fs.writeFileSync(path.join(outside, "user.mdc"), "unrelated user rule\n", "utf8");
+    fs.mkdirSync(path.join(home, ".cursor"), { recursive: true });
+    const rulesLink = path.join(home, ".cursor", "rules");
+    try {
+      createDirLink(outside, rulesLink);
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException | undefined)?.code;
+      if (code === "EPERM" || code === "EACCES") return;
+      throw error;
+    }
+
+    const status = await runScript(["status", "--home", home, "--json"]);
+    expect(status.code).toBe(0);
+    const report = JSON.parse(status.stdout);
+    expect(report.rulesDirUnreadable).toMatch(/symbolic link or junction/i);
+    expect(report.proposed.action).toBe("error");
+    expect(report.rulesFiles).toEqual([]);
+
+    const apply = await runScript(["apply", "--home", home, "--json"]);
+    expect(apply.code).toBe(1);
+    expect(JSON.parse(apply.stdout).result.action).toBe("error");
+    expect(fs.existsSync(path.join(outside, "buffymind.mdc"))).toBe(false);
+    expect(fs.readFileSync(path.join(outside, "user.mdc"), "utf8")).toBe("unrelated user rule\n");
+
+    const remove = await runScript(["remove", "--home", home, "--json"]);
+    expect(remove.code).toBe(1);
+    expect(JSON.parse(remove.stdout).result.action).toBe("error");
+    expect(fs.readFileSync(path.join(outside, "user.mdc"), "utf8")).toBe("unrelated user rule\n");
+  });
+
+  it("refuses a symbolic link or junction at the buffymind.mdc target and preserves its destination", async () => {
+    const home = tempHome();
+    const outside = path.join(home, "outside-target");
+    fs.mkdirSync(outside, { recursive: true });
+    fs.writeFileSync(path.join(outside, "keep.txt"), "keep me\n", "utf8");
+    fs.mkdirSync(path.join(home, ".cursor", "rules"), { recursive: true });
+    const target = rulePath(home);
+    try {
+      createDirLink(outside, target);
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException | undefined)?.code;
+      if (code === "EPERM" || code === "EACCES") return;
+      throw error;
+    }
+
+    const status = await runScript(["status", "--home", home, "--json"]);
+    expect(status.code).toBe(0);
+    const report = JSON.parse(status.stdout);
+    expect(report.target.state).toBe("conflict-symlink");
+    expect(report.proposed.action).toBe("conflict");
+    expect(report.rulesFiles.some((item: { name: string; isSymbolicLink: boolean }) => item.name === "buffymind.mdc" && item.isSymbolicLink)).toBe(true);
+
+    const apply = await runScript(["apply", "--home", home, "--json"]);
+    expect(apply.code).toBe(1);
+    expect(JSON.parse(apply.stdout).result.action).toBe("conflict");
+    const remove = await runScript(["remove", "--home", home, "--json"]);
+    expect(remove.code).toBe(1);
+    expect(JSON.parse(remove.stdout).result.action).toBe("conflict");
+    expect(fs.readFileSync(path.join(outside, "keep.txt"), "utf8")).toBe("keep me\n");
+  });
+
+  it("rejects a directory at the buffymind.mdc path without deleting it", async () => {
+    const home = tempHome();
+    const target = rulePath(home);
+    fs.mkdirSync(target, { recursive: true });
+    fs.writeFileSync(path.join(target, "keep.txt"), "keep me\n", "utf8");
+
+    const status = await runScript(["status", "--home", home, "--json"]);
+    expect(JSON.parse(status.stdout).target.state).toBe("conflict-non-file");
+    const apply = await runScript(["apply", "--home", home, "--json"]);
+    expect(apply.code).toBe(1);
+    expect(JSON.parse(apply.stdout).result.action).toBe("conflict");
+    const remove = await runScript(["remove", "--home", home, "--json"]);
+    expect(remove.code).toBe(1);
+    expect(JSON.parse(remove.stdout).result.action).toBe("conflict");
+    expect(fs.readFileSync(path.join(target, "keep.txt"), "utf8")).toBe("keep me\n");
+  });
+
+  it("handles invalid home paths gracefully without creating files", async () => {
+    const root = tempHome();
+    const homeFile = path.join(root, "home-file");
+    fs.writeFileSync(homeFile, "not a directory\n", "utf8");
+    const status = await runScript(["status", "--home", homeFile, "--json"]);
+    expect(status.code).toBe(0);
+    const report = JSON.parse(status.stdout);
+    expect(report.configurationError).toContain("not a directory");
+    expect(report.proposed.action).toBe("error");
+    const apply = await runScript(["apply", "--home", homeFile, "--json"]);
+    expect(apply.code).toBe(1);
+    expect(JSON.parse(apply.stdout).result.action).toBe("error");
+    const remove = await runScript(["remove", "--home", homeFile, "--json"]);
+    expect(remove.code).toBe(1);
+    expect(JSON.parse(remove.stdout).result.action).toBe("error");
+    expect(fs.readFileSync(homeFile, "utf8")).toBe("not a directory\n");
+    expect(fs.existsSync(path.join(homeFile, ".cursor"))).toBe(false);
+
+    const missingHome = path.join(root, "missing-home");
+    const missingApply = await runScript(["apply", "--home", missingHome, "--json"]);
+    expect(missingApply.code).toBe(1);
+    expect(JSON.parse(missingApply.stdout).result.action).toBe("error");
+    expect(fs.existsSync(missingHome)).toBe(false);
+  });
+
+  it("leaves an unreadable target file unchanged when read permissions are enforced", async () => {
+    if (process.platform === "win32") return;
+    const home = tempHome();
+    const target = rulePath(home);
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    const original =
+      "---\nalwaysApply: true\n---\n<!-- buffymind:bootstrap:start -->\nprotected\n<!-- buffymind:bootstrap:end -->\n";
+    fs.writeFileSync(target, original, "utf8");
+    fs.chmodSync(target, 0o000);
+    let enforced = false;
+    try {
+      try {
+        fs.readFileSync(target, "utf8");
+      } catch {
+        enforced = true;
+      }
+      if (!enforced) return;
+      const status = await runScript(["status", "--home", home, "--json"]);
+      expect(JSON.parse(status.stdout).target.state).toBe("unreadable-file");
+      expect(JSON.parse(status.stdout).proposed.action).toBe("error");
+      const apply = await runScript(["apply", "--home", home, "--json"]);
+      expect(apply.code).toBe(1);
+      expect(JSON.parse(apply.stdout).result.action).toBe("error");
+      const remove = await runScript(["remove", "--home", home, "--json"]);
+      expect(remove.code).toBe(1);
+      expect(JSON.parse(remove.stdout).result.action).toBe("error");
+    } finally {
+      fs.chmodSync(target, 0o600);
+    }
+    expect(fs.readFileSync(target, "utf8")).toBe(original);
   });
 
   it("prints the official Import Setup workflow in human output", async () => {

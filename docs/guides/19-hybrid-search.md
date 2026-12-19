@@ -104,7 +104,7 @@ Keyword search stays available throughout any rebuild.
 
 ## 6. Opt-in staging validation and real benchmark
 
-Run only against a dedicated, empty staging Worker, D1 database, and Vectorize index (never production; synthetic data only).
+Run only against a dedicated, empty staging Worker, D1 database, and Vectorize index (never production; synthetic data only). Real staging runs consume Workers AI and Vectorize quota; ask for approval before an expensive full benchmark.
 
 ```bash
 cd server
@@ -112,6 +112,7 @@ BUFFYMIND_RUN_REMOTE_TESTS=1 \
 BUFFYMIND_STAGING_URL="https://<staging-worker>/mcp" \
 BUFFYMIND_STAGING_TOKEN="<staging-MCP_TOKEN>" \
 BUFFYMIND_STAGING_ADMIN_TOKEN="<staging-MCP_ADMIN_TOKEN>" \
+BUFFYMIND_STAGING_ID="<staging-identity>" \
 BUFFYMIND_STAGING_TEST_HYBRID=1 \
 npx vitest run tests/remote/staging.test.ts
 
@@ -119,7 +120,17 @@ BUFFYMIND_RUN_STAGING_BENCHMARK=1 \
 BUFFYMIND_STAGING_URL="https://<staging-worker>/mcp" \
 BUFFYMIND_STAGING_TOKEN="<staging-MCP_TOKEN>" \
 BUFFYMIND_STAGING_ADMIN_TOKEN="<staging-MCP_ADMIN_TOKEN>" \
+BUFFYMIND_STAGING_ID="<staging-identity>" \
 node ../scripts/benchmark-staging.mjs --json staging-benchmark-report.json
 ```
+
+Set `BUFFYMIND_PRODUCTION_HOST` to your real production hostname to make both scripts refuse it explicitly. They also require a staging-like hostname unless `BUFFYMIND_ALLOW_NON_STAGING_HOST=1` is set, and verify `/identity` reports `environment: "staging"` and the expected `stagingId`. Use `BUFFYMIND_BENCHMARK_QUERY_LIMIT` or `BUFFYMIND_BENCHMARK_OBSERVATION_LIMIT` for bounded smoke runs.
+
+Dataset and calibration notes:
+
+- The fixed benchmark dataset contains 50 synthetic observations and 162 queries: 62 calibration and 100 evaluation. Tune only on calibration.
+- The script captures raw keyword and semantic candidates at the deployed `SEMANTIC_MIN_SCORE`, then recalculates each candidate threshold by filtering/re-ranking semantic candidates **before** RRF fusion, preserving valid keyword candidates and recomputing ranking and metrics. It does not filter already fused results.
+- Candidate thresholds below the deployed score are not reconstructed because deployed responses omit lower-scoring semantic candidates; run with a lower configured threshold to evaluate them.
+- Local `npm run benchmark` uses a deterministic simulated embedding provider (NOT BGE-M3) and validates code behavior only. The staging report is a real Cloudflare measurement; offline calibration estimates are recalculated from captured candidates and are distinct from both. No real staging benchmark was run for the 1.2.0 hardening changes.
 
 Verify `GET https://<staging-worker>/identity` returns `200` for the admin token and `404` for the member token, and confirm Cron Trigger invocations succeed in the Cloudflare dashboard.

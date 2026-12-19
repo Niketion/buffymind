@@ -2,13 +2,14 @@
 
 ## Architecture and Reference
 
-- [Architecture overview](architecture/overview.md): Worker components, `/mcp` and `/identity` routing, role-based Bearer auth, stateless MCP transport, Cron Trigger.
-- [Hybrid search architecture](architecture/hybrid-search.md): FTS5/BM25 keyword search, Workers AI BGE-M3 + Vectorize semantic search, multi-token keyword gating, RRF fusion, tombstones and double `getByIds` confirmation, atomic rebuild cooldown, benchmark metrics.
+- [Architecture overview](architecture/overview.md): Worker components, dynamic policy bootstrap flow, `/mcp` and `/identity` routing, authentication, stateless MCP transport, Cron Trigger.
+- [Design decisions](architecture/design-decisions.md): sanitized high-level decisions on product boundary, dynamic policy, behavioral opt-out, benchmark methodology, and release/security boundaries.
+- [Hybrid search architecture](architecture/hybrid-search.md): FTS5/BM25 keyword search, Workers AI BGE-M3 + Vectorize semantic search, multi-token keyword gating, RRF fusion, tombstones, calibration methodology, and evidence types.
 - [Data model](architecture/data-model.md): D1 tables, migrations `0001` through `0006`, FTS5 virtual table, vector queues and tombstones, `index_meta`, triggers, scopes, deduplication.
 - [MCP tools reference](reference/mcp-tools.md): 13 ordinary tools (12 memory tools + `get_memory_policy`) + 2 admin tools (`index_status`, `sync_index`), input schemas, limits, and error codes.
 - [Configuration reference](reference/configuration.md): Wrangler bindings, Worker `vars`, Cloudflare secrets, CLI and staging env vars, Node.js requirements.
 - [JSONL format reference](reference/jsonl-format.md): `@modelcontextprotocol/server-memory` import/export format and rules.
-- [Troubleshooting](troubleshooting/TROUBLESHOOTING.md): single troubleshooting reference for HTTP, D1, Vectorize, sync queues, tombstones, cron, and Freebuff issues.
+- [Troubleshooting](troubleshooting/TROUBLESHOOTING.md): single troubleshooting reference for HTTP, D1, Vectorize, sync queues, tombstones, cron, policy, and Freebuff issues.
 - [Brand assets](../assets/README.md): mascot, banner, social preview, and repository metadata.
 
 ## Step-by-Step Guides
@@ -44,8 +45,10 @@ Index: [prompts/INDEX.md](../prompts/INDEX.md)
 | Import a JSONL knowledge graph | [IMPORT_EXISTING_MEMORY.md](../prompts/IMPORT_EXISTING_MEMORY.md) | 13, 14, 19 |
 | Recover after token, Worker, D1, Vectorize, or config loss | [RECOVERY.md](../prompts/RECOVERY.md) | 16, Troubleshooting |
 
-## Historical Discovery and PoC Archive
+## Release and Project Docs
 
-- [Discovery archive index](discovery/INDEX.md)
-
-Files under `docs/discovery/` are archived PoC notes from December 2026 superseded by BuffyMind v1.1.0. Use the current documentation and `server/` source code as the source of truth.
+- [Changelog](../CHANGELOG.md)
+- [Security policy](../SECURITY.md)
+- [Contributing](../CONTRIBUTING.md)
+- [Release validation report (1.2.0)](releases/v1.2.0-validation.md)
+- [Demo storyboard (60–90 seconds)](demo-storyboard.md)

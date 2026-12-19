@@ -26,7 +26,7 @@ export interface AppEnv {
   MCP_ADMIN_TOKEN?: string;
   /** Explicit opt-in for single-token deployments: grants maintenance tools to MCP_TOKEN. */
   ADMIN_TOOLS_ENABLED?: string;
-  /** Set to false/0/off/no to deactivate memory policy without reimporting bootstrap. */
+  /** Set to false/0/off/no to make get_memory_policy return enabled: false. Behavioral opt-out only; not an authorization boundary. */
   MEMORY_POLICY_ENABLED?: string;
   AI?: Ai;
   VECTORIZE?: VectorizeIndex;

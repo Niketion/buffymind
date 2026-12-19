@@ -21,7 +21,8 @@ Copy one prompt into a new Freebuff chat. Each prompt is self-contained and stat
 
 ## Shared safety rules
 
-- Use only the BuffyMind MCP server `personal-memory`. Do not use `personal-memory-poc` or local memory servers. If `personal-memory` is unavailable or disabled, `get_memory_policy` is missing or fails, or the policy returns `enabled: false`, skip all BuffyMind memory operations for the conversation, continue normally, do not retry, and do not use alternative memory servers.
+- Use only the BuffyMind MCP server `personal-memory` for BuffyMind memory operations. If `personal-memory` is unavailable or disabled, `get_memory_policy` is missing or fails, the response is malformed/incomplete/incompatible, or the policy returns `enabled: false`, skip all BuffyMind memory operations for the conversation, continue normally, do not retry, and do not automatically substitute another memory server. Unrelated MCP integrations and explicit user requests remain allowed.
+- Disabling the optional `personal-memory` skill alone does not deactivate an imported bootstrap. `MEMORY_POLICY_ENABLED` is a behavioral opt-out, not a server-side authorization boundary.
 - Do not repeat discovery, PoC, reverse engineering, or benchmarks.
 - Never print, save, or commit secrets, tokens, `wrangler.jsonc` with real IDs, real memory exports, or backups.
 - Preserve unrelated Cursor rules, skills, MCP connectors, project instruction files, and Cloudflare resources.

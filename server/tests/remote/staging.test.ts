@@ -89,7 +89,7 @@ async function initializeHandshake(authToken = token) {
     {
       protocolVersion: "2025-06-18",
       capabilities: {},
-      clientInfo: { name: "buffymind-staging-test", version: "1.0.0" },
+      clientInfo: { name: "buffymind-staging-test", version: "1.2.0" },
     },
     1,
     authToken,
@@ -221,7 +221,7 @@ async function search(args: Record<string, unknown>, authToken = token) {
 describe.skipIf(!enabled)("remote staging integration (synthetic data only)", () => {
   beforeAll(async () => {
     const hostname = new URL(url!).hostname;
-    if (hostname === "buffymind.<your-subdomain>.workers.dev") {
+    if (process.env.BUFFYMIND_PRODUCTION_HOST && hostname === process.env.BUFFYMIND_PRODUCTION_HOST) {
       throw new Error("Refusing to run remote tests against the production host.");
     }
     if (expectedHost && hostname !== expectedHost) {

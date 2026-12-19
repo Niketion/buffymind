@@ -34,7 +34,8 @@
     "crons": ["*/5 * * * *"]
   },
   "vars": {
-    // Set to "false" to deactivate memory policy without reimporting bootstrap.
+    // Behavioral opt-out: "false" makes get_memory_policy return enabled: false.
+    // It does not restrict access to memory tools or stored data.
     "MEMORY_POLICY_ENABLED": "true",
     "SEMANTIC_SEARCH_ENABLED": "true",
     // Calibrated on the real BGE-M3 staging benchmark.

@@ -18,15 +18,20 @@
 //   BUFFYMIND_BENCHMARK_TIMEOUT_MS      overall timeout (default 900000)
 //   BUFFYMIND_BENCHMARK_QUERY_LIMIT     limit queries per split (smoke runs)
 //   BUFFYMIND_BENCHMARK_OBSERVATION_LIMIT limit observations (smoke runs)
-// The script refuses the production host buffymind.<your-subdomain>.workers.dev and never
-// prints tokens or memory content.
+// The script refuses hosts that do not look like staging, rejects an optional
+// BUFFYMIND_PRODUCTION_HOST match, verifies staging identity through /identity,
+// and never prints tokens or memory content.
 
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
+import { recalculateResultsForThreshold } from "./benchmark-calibration.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const serverVersion = JSON.parse(
+  fs.readFileSync(path.join(root, "server/package.json"), "utf8"),
+).version;
 const dataset = JSON.parse(
   fs.readFileSync(path.join(root, "server/tests/eval/benchmark-dataset.json"), "utf8"),
 );
@@ -58,7 +63,7 @@ if (!url || !token || !adminToken || !stagingId) {
     fail("BUFFYMIND_STAGING_URL is not a valid URL.");
   }
   const hostname = parsed.hostname;
-  if (hostname === "buffymind.<your-subdomain>.workers.dev") {
+  if (process.env.BUFFYMIND_PRODUCTION_HOST && hostname === process.env.BUFFYMIND_PRODUCTION_HOST) {
     fail("Refusing to run staging benchmark against the production host.");
   }
   if (process.env.BUFFYMIND_STAGING_HOST && process.env.BUFFYMIND_STAGING_HOST !== hostname) {
@@ -145,7 +150,7 @@ async function initializeSession(requestToken) {
     {
       protocolVersion: "2025-06-18",
       capabilities: {},
-      clientInfo: { name: "buffymind-benchmark", version: "1.0.0" },
+      clientInfo: { name: "buffymind-benchmark", version: serverVersion },
     },
     1,
     requestToken,
@@ -341,34 +346,29 @@ async function probeSemanticAvailability(observationsToProbe, entityPrefix) {
 }
 
 /**
- * Applies a semantic threshold to responses captured at the deployed threshold.
- * The server captures top-5 semantic candidates and keyword candidates; raising
- * the threshold only removes semantic candidates below it (RRF ranks of the
- * remaining semantic items keep their order), so re-filtering is equivalent.
+ * Recalculates results for a candidate threshold. Raw keyword candidates are
+ * captured at limit 5 (the same inner limit used by hybrid search). Semantic
+ * candidates are filtered and compactly re-ranked BEFORE RRF re-fusion,
+ * preserving valid keyword candidates and recomputing scores and ordering.
+ * Candidate thresholds are limited to values >= deployedMinScore because the
+ * deployed Worker filters semantic candidates below its configured minScore.
  */
-function filterResultsForThreshold(mode, results, threshold) {
-  if (mode === "keyword") return results;
-  if (mode === "semantic") {
-    return results
-      .filter((item) => Number(item.score) >= threshold)
-      .map((item, index) => ({ ...item, rank: index + 1 }));
-  }
-  return results
-    .filter((item) => {
-      const semantic = item.matches && item.matches.semantic;
-      return !semantic || Number(semantic.score) >= threshold;
-    })
-    .map((item, index) => ({ ...item, rank: index + 1 }));
-}
-
-function summarizeSplit(entries, split, mode, threshold) {
-  const subset = entries.filter((entry) => entry.query.split === split);
+function summarizeSplit(rawEntries, split, mode, threshold) {
+  const subset = rawEntries.filter((entry) => entry.query.split === split);
   const responses = subset.map((entry) => ({
     query: entry.query,
-    results: filterResultsForThreshold(mode, entry.results, threshold),
+    results: recalculateResultsForThreshold({
+      query: entry.query.query,
+      keywordResults: entry.keyword.results,
+      semanticResults: entry.semantic.results,
+      mode,
+      threshold: mode === "keyword" ? 0 : threshold,
+      rrfK: 60,
+      limit: 5,
+    }),
   }));
-  const latencies = subset.map((entry) => entry.elapsedMs);
-  const bytes = subset.map((entry) => entry.bytes);
+  const latencies = subset.map((entry) => entry[mode].elapsedMs);
+  const bytes = subset.map((entry) => entry[mode].bytes);
   return {
     ...computeMetrics(responses),
     performance: {
@@ -438,9 +438,17 @@ if (QUERY_LIMIT > 0) {
 async function main() {
   const report = {
     generatedAt: new Date().toISOString(),
+    source: "real-cloudflare-staging",
+    calibrationMethod: "semantic threshold applied before RRF re-fusion; valid keyword candidates preserved",
     status: "running",
     complete: false,
     smoke: SMOKE,
+    dataset: {
+      observations: dataset.observations.length,
+      queries: dataset.queries.length,
+      calibration: dataset.queries.filter((query) => query.split === "calibration").length,
+      evaluation: dataset.queries.filter((query) => query.split === "evaluation").length,
+    },
     identity: null,
     model: null,
     dimensions: null,
@@ -561,20 +569,37 @@ async function main() {
       throw new Error("Hybrid mode fell back to keyword: Workers AI or Vectorize is not working on staging.");
     }
 
+    const byId = (entries) => new Map(entries.map((entry) => [entry.query.id, entry]));
+    const keywordById = byId(measurements.keyword);
+    const semanticById = byId(measurements.semantic);
+    const hybridById = byId(measurements.hybrid);
+    const rawEntries = queries.map((query) => ({
+      query,
+      keyword: keywordById.get(query.id),
+      semantic: semanticById.get(query.id),
+      hybrid: hybridById.get(query.id),
+    }));
+
     // Calibration: select the threshold using the calibration split only.
-    // Fine steps between 0.45 and 0.60 make the recall/FPR trade-off visible.
-    const candidateThresholds = [
+    // Recalculate semantic filtering, compact semantic ranks, and RRF fusion
+    // for every candidate threshold. Thresholds below the deployed minScore
+    // cannot be reconstructed from deployed responses.
+    const baseThresholds = [
       0.35, 0.45, 0.46, 0.47, 0.48, 0.49, 0.5, 0.51, 0.52, 0.53, 0.54, 0.55, 0.56, 0.57, 0.58,
       0.59, 0.6, 0.65, 0.75,
-    ].filter((threshold) => threshold >= baseThreshold);
+    ];
+    const candidateThresholds = [...new Set([...baseThresholds, baseThreshold])]
+      .filter((threshold) => threshold >= baseThreshold)
+      .sort((a, b) => a - b);
     const candidates = candidateThresholds.map((threshold) => ({
       threshold,
-      semantic: summarizeSplit(measurements.semantic, "calibration", "semantic", threshold),
-      hybrid: summarizeSplit(measurements.hybrid, "calibration", "hybrid", threshold),
+      semantic: summarizeSplit(rawEntries, "calibration", "semantic", threshold),
+      hybrid: summarizeSplit(rawEntries, "calibration", "hybrid", threshold),
     }));
     const selection = chooseThreshold(candidates);
     report.thresholdSelection = {
       ...selection,
+      candidateScope: "candidate thresholds >= deployedMinScore",
       deployedMinScore: baseThreshold,
       candidates: candidates.map((candidate) => ({
         threshold: candidate.threshold,
@@ -589,7 +614,7 @@ async function main() {
       report.modes[mode] = {};
       for (const split of ["calibration", "evaluation"]) {
         report.modes[mode][split] = summarizeSplit(
-          measurements[mode],
+          rawEntries,
           split,
           mode,
           mode === "keyword" ? 0 : selectedThreshold,
@@ -602,7 +627,7 @@ async function main() {
       report.modesAtDeployedThreshold[mode] = {};
       for (const split of ["calibration", "evaluation"]) {
         report.modesAtDeployedThreshold[mode][split] = summarizeSplit(
-          measurements[mode],
+          rawEntries,
           split,
           mode,
           mode === "keyword" ? 0 : baseThreshold,

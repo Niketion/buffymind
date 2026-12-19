@@ -217,7 +217,10 @@ async function initialize(mf, token) {
     params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "runtime-check", version: "1.0.0" } },
   });
   assert.equal(res.status, 200, `initialize failed: ${res.text}`);
+  const parsed = parseBody(res.text);
+  assert.ok(parsed?.result?.serverInfo, "initialize must return serverInfo");
   await post(mf, token, { jsonrpc: "2.0", method: "notifications/initialized", params: {} });
+  return parsed.result;
 }
 
 async function rpc(mf, token, method, params, id = 2) {
@@ -361,6 +364,9 @@ async function main() {
     // --- get_memory_policy works without D1, Workers AI, or Vectorize ---
     const policyUnauthorized = await post(policyMf, null, { jsonrpc: "2.0", id: 1, method: "tools/list" });
     assert.equal(policyUnauthorized.status, 401);
+    const initInfo = await initialize(policyMf, "member-secret");
+    assert.equal(initInfo.serverInfo.name, "buffymind");
+    assert.equal(initInfo.serverInfo.version, "1.2.0");
     const policyMemberTools = await listTools(policyMf, "member-secret");
     assert.deepEqual([...policyMemberTools].sort(), expectedMemberTools);
     const policyAdminTools = await listTools(policyMf, "admin-secret");
@@ -369,6 +375,7 @@ async function main() {
     assert.equal(policyMember.isError, false, policyMember.text);
     const policyMemberBody = JSON.parse(policyMember.text);
     assert.deepEqual(Object.keys(policyMemberBody).sort(), [
+      "contract",
       "enabled",
       "policy",
       "policyId",
@@ -376,6 +383,7 @@ async function main() {
     ]);
     assert.equal(policyMemberBody.enabled, true);
     assert.equal(policyMemberBody.policyId, "buffymind-memory-policy");
+    assert.equal(policyMemberBody.contract, "buffymind-memory-policy/v1");
     assert.match(policyMemberBody.version, /^\d+\.\d+\.\d+$/);
     assert.ok(policyMemberBody.policy.includes("personal-memory"));
     assert.ok(policyMemberBody.policy.includes("get_memory_policy"));
@@ -408,9 +416,11 @@ async function main() {
     const disabledMemberBody = JSON.parse(disabledMember.text);
     assert.equal(disabledMemberBody.enabled, false);
     assert.equal(disabledMemberBody.policyId, policyMemberBody.policyId);
+    assert.equal(disabledMemberBody.contract, policyMemberBody.contract);
     assert.equal(disabledMemberBody.version, policyMemberBody.version);
     assert.equal(disabledMemberBody.policy, policyMemberBody.policy);
     assert.deepEqual(Object.keys(disabledMemberBody).sort(), [
+      "contract",
       "enabled",
       "policy",
       "policyId",

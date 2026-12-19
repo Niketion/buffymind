@@ -98,11 +98,12 @@ async function evaluate(
 
 describe("retrieval benchmark dataset and metrics", () => {
   it("has at least 100 queries, disjoint calibration/evaluation splits and verifiable ground truth", () => {
-    expect(queries.length).toBeGreaterThanOrEqual(100);
+    expect(observations.length).toBe(50);
+    expect(queries.length).toBe(162);
     const calibration = queries.filter((query) => query.split === "calibration");
     const evaluation = queries.filter((query) => query.split === "evaluation");
-    expect(calibration.length).toBeGreaterThanOrEqual(30);
-    expect(evaluation.length).toBeGreaterThanOrEqual(60);
+    expect(calibration.length).toBe(62);
+    expect(evaluation.length).toBe(100);
     expect(new Set(queries.map((query) => query.id)).size).toBe(queries.length);
     const calibrationText = new Set(calibration.map((query) => query.query.trim().toLowerCase()));
     expect(evaluation.some((query) => calibrationText.has(query.query.trim().toLowerCase()))).toBe(false);

@@ -21,6 +21,7 @@ import { CloudflareEmbeddingProvider } from "./embeddings/cloudflare";
 import { consumeRebuildSlot, enqueueRebuildVectors, getIndexStatus, reconcileVectorState } from "./indexing/reindex";
 import { processVectorSync } from "./indexing/sync";
 import { getMemoryPolicy } from "./memory-policy";
+import { BUFFYMIND_VERSION } from "./version";
 import { searchMemory } from "./search/hybrid";
 import { SemanticSearchUnavailableError } from "./search/semantic";
 import {
@@ -93,7 +94,7 @@ function scheduleVectorSync(env: Env, ctx: ExecutionContext, config: AppConfig, 
 function createServer(env: Env, ctx: ExecutionContext, role: AuthRole): McpServer {
   const db = env.DB;
   const config = loadConfig(env);
-  const server = new McpServer({ name: "buffymind", version: "1.0.0" });
+  const server = new McpServer({ name: "buffymind", version: BUFFYMIND_VERSION });
 
   server.registerTool(
     "create_entities",
@@ -193,7 +194,7 @@ function createServer(env: Env, ctx: ExecutionContext, role: AuthRole): McpServe
     "get_memory_policy",
     {
       description:
-        "Return the current BuffyMind operational memory policy, its version, and the enabled flag. Read-only and stateless; requires no D1, Workers AI, or Vectorize access. Call once at the start of every new conversation. When enabled is false, skip all BuffyMind memory operations for the conversation.",
+        "Return the current BuffyMind operational memory policy, its contract, version, and enabled flag. Read-only and stateless; requires no D1, Workers AI, or Vectorize access. Call once at the start of every new conversation unless the bootstrap or optional skill already retrieved it. Follow the policy only when policyId matches, contract is supported, policy is non-empty, and enabled is true; otherwise skip BuffyMind memory operations for the conversation.",
       inputSchema: getMemoryPolicyInputSchema,
     },
     async () => text(getMemoryPolicy({ enabled: config.memoryPolicyEnabled })),

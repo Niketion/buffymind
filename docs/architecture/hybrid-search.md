@@ -22,18 +22,19 @@ For setup, migration, CLI backfill, tuning, and staging runbooks, see [Guide 19:
 3. Drops matches below `SEMANTIC_MIN_SCORE` (default `0.50`) or with invalid metadata (`observationId`, `vectorId`, `scope`, `model`, `contentHash`).
 4. Fetches candidate observations and `observation_vectors` rows from D1 by primary key.
 5. **D1 verification**: accepts a candidate only if the observation still exists in D1, `scope` matches, `observation_vectors` matches the active `model`, `dimensions`, `schema_version`, and `content_hash`, and the Vectorize metadata `contentHash` matches the freshly computed SHA-256 of `<schema_version>\n<entityName> (<entityType>)\n<content>`.
+6. Candidates are sorted by score descending (tie: observation ID ascending) and compactly ranked 1..N after threshold filtering.
 
 If semantic search is disabled or fails (embedding or Vectorize timeout/error), `mode: "semantic"` throws an error.
 
 ### Hybrid (`mode: "hybrid"`, default)
 
-1. Runs keyword and semantic search in parallel.
+1. Runs keyword and semantic search in parallel with the requested limit (inner candidate limit = 5 for benchmark requests with `limit: 5`).
 2. **Automatic fallback**: if semantic bindings are missing, disabled (`SEMANTIC_SEARCH_ENABLED=false`), or the semantic call fails, returns keyword results with `usedMode: "keyword"`, `fallback: true`, and `fallbackReason` (`"semantic_disabled"` or `"semantic_unavailable"`).
 3. **Multi-token keyword gating**: before fusion, if the query has 2 or more significant terms (`terms.length >= 2`), a keyword candidate is kept only if `${entityName} ${content}` matches:
    - at least 2 distinct significant query terms, OR
    - at least 1 identifier term (contains `.`, `_`, `-`, `/`, a digit, `camelCase`, or all-caps of length >= 2).
-   Single-token queries, exact identifiers, pure `keyword` mode, and keyword fallback bypass this gate. This prevents a single common word in an `OR` FTS5 query from injecting false positives when semantic search returns nothing or from outranking a strong semantic match.
-4. **RRF fusion**: merges the gated keyword list and semantic list by `observationId` using `score = sum(1 / (60 + rank))` (1-based ranks). Ties break by keyword rank, then semantic rank, then `observationId`.
+   Single-token queries, exact identifiers, pure `keyword` mode, and keyword fallback bypass this gate. Kept keyword candidates preserve their original keyword ranks.
+4. **RRF fusion**: merges the gated keyword list and threshold-filtered semantic list by `observationId` using `score = sum(1 / (60 + rank))` (1-based ranks). Ties break by keyword rank, then semantic rank, then `observationId`.
 
 ## Embedding Contract and Versioning
 
@@ -77,16 +78,35 @@ Write tools schedule one bounded sync batch (`SYNC_BATCH_SIZE`, default 10) via 
 
 This prevents overlapping scoped and global rebuilds from bypassing cooldowns under concurrency.
 
-## Benchmark Calibration (v1.1.0)
+## Benchmark Calibration (corrected in 1.2.0)
 
-Dataset: `server/tests/eval/benchmark-dataset.json` (50 synthetic observations, 136 bilingual IT/EN queries: 36 calibration, 100 evaluation).
+Dataset: `server/tests/eval/benchmark-dataset.json` contains **50 synthetic observations and 162 bilingual IT/EN queries: 62 calibration and 100 evaluation**. Calibration and evaluation splits are disjoint; thresholds must be tuned on the calibration split only.
 
-On 18 December 2026, the real staging benchmark (`scripts/benchmark-staging.mjs`) against `@cf/baai/bge-m3` + Cloudflare Vectorize with `SEMANTIC_MIN_SCORE=0.50` measured:
-- **Evaluation split (hybrid)**: P@1 `0.860`, R@5 `0.884`, NDCG@5 `0.875`, FPR `0.000`, scope violations `0`.
-- **Calibration split**: FPR `0.133` (4/30 negative queries), scope violations `0`.
-- **Observed Vectorize lag**: ~82 s visibility lag after upsert, ~88 s physical deletion lag via `getByIds`, `pendingVisibility` cleared at ~185 s (180 s window), tombstone reconciliation returned all queues to 0.
+### Correct threshold methodology
 
-Local unit/integration tests (`npm test`, `npm run test:workers`) use deterministic fake embeddings and vector indexes to test fusion, gating, fencing, tombstones, and disaster recovery without calling Cloudflare APIs.
+Filtering already fused RRF results is not equivalent to recalculating fusion. For each candidate threshold, `scripts/benchmark-calibration.mjs`:
+
+1. Applies the threshold to **raw semantic candidates before fusion** and compactly re-ranks the remaining semantic candidates.
+2. Preserves valid raw keyword candidates, applying the same multi-token keyword gating as the server.
+3. Recomputes Reciprocal Rank Fusion scores, ordering, and ranks from those inputs.
+4. Calculates Precision@k, Recall@k, MRR, NDCG@5, false positive rate, and scope violations from the recalculated results.
+
+`scripts/benchmark-staging.mjs` captures raw keyword candidates (`mode: "keyword"`, limit 5) and raw semantic candidates at the deployed `SEMANTIC_MIN_SCORE`, then recalculates. Candidate thresholds below the deployed score cannot be reconstructed from deployed responses because the Worker omits lower-scoring semantic hits; they require a deployment or run configured with a lower threshold.
+
+### Evidence types (keep separate)
+
+1. **Simulated-provider results (local, deterministic fake embeddings — NOT BGE-M3):** reproducible with `cd server && npm run benchmark`. These validate code behavior, not real model quality. Evaluation split at threshold 0.35:
+
+   | Mode | P@5 | R@5 | MRR | NDCG@5 | FPR | Scope violations |
+   | --- | --- | --- | --- | --- | --- | --- |
+   | keyword | 0.174 | 0.837 | 0.789 | 0.799 | 0.071 | 0 |
+   | semantic | 0.149 | 0.709 | 0.606 | 0.631 | 0.857 | 0 |
+   | hybrid | 0.174 | 0.837 | 0.785 | 0.796 | 0.857 | 0 |
+
+2. **Offline calibration estimates:** recalculated from raw candidates captured during a staging run using the corrected pre-fusion method. The JSON report labels the method and candidate scope. Offline estimates are not a substitute for a real staging measurement and are not produced by local unit tests alone.
+3. **Real Cloudflare staging measurements:** generated only by `scripts/benchmark-staging.mjs` against an isolated, empty staging Worker/D1/Vectorize deployment with bounded requests. No new real staging benchmark was run for the 1.2.0 hardening changes; a fresh run requires explicit approval because it uses Workers AI and Vectorize quota. A historical 18 December 2026 v1.1.0 run used an earlier 136-query dataset snapshot and the superseded filter-after-fusion approximation; those numbers are historical only and are not comparable to the current 162-query dataset or corrected methodology.
+
+Local unit/integration tests (`npm test`, `npm run test:workers`) use deterministic fake embeddings and vector indexes to test fusion, gating, fencing, tombstones, threshold recalculation, and disaster recovery without calling Cloudflare APIs.
 
 ## Free Plan Resource Profile
 

@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // BuffyMind Cursor rule bootstrap setup helper.
 // Read-only discovery by default. `apply` creates only ~/.cursor/rules/buffymind.mdc.
-// `remove` deletes only that dedicated BuffyMind-managed file. It never calls
-// Freebuff APIs, never edits other Cursor rules, and never stores secrets.
+// `remove` deletes only that dedicated BuffyMind-managed regular file. It never
+// follows symlinks or junctions, never edits other Cursor rules, never calls
+// Freebuff APIs, and never stores secrets.
 
 import fs from "node:fs";
 import os from "node:os";
@@ -44,6 +45,10 @@ function fail(message) {
   process.exit(1);
 }
 
+function errorText(error) {
+  return error instanceof Error ? error.message : String(error);
+}
+
 function normalize(text) {
   return text.replace(/\r\n/g, "\n");
 }
@@ -55,15 +60,19 @@ function hasManagedMarkers(content) {
 }
 
 function readTemplate() {
-  if (!fs.existsSync(TEMPLATE_FILE)) fail("Bootstrap template not found: " + TEMPLATE_FILE);
-  const content = normalize(fs.readFileSync(TEMPLATE_FILE, "utf8").trimEnd() + "\n");
-  if (!hasManagedMarkers(content)) {
-    fail("Bootstrap template must contain " + START_MARKER + " and " + END_MARKER + ".");
+  try {
+    if (!fs.existsSync(TEMPLATE_FILE)) fail("Bootstrap template not found: " + TEMPLATE_FILE);
+    const content = normalize(fs.readFileSync(TEMPLATE_FILE, "utf8").trimEnd() + "\n");
+    if (!hasManagedMarkers(content)) {
+      fail("Bootstrap template must contain " + START_MARKER + " and " + END_MARKER + ".");
+    }
+    if (!FRONTMATTER.test(content)) {
+      fail("Bootstrap template must start with Cursor frontmatter containing alwaysApply: true.");
+    }
+    return content;
+  } catch (error) {
+    fail("Cannot read bootstrap template: " + errorText(error));
   }
-  if (!FRONTMATTER.test(content)) {
-    fail("Bootstrap template must start with Cursor frontmatter containing alwaysApply: true.");
-  }
-  return content;
 }
 
 const TEMPLATE = readTemplate();
@@ -90,51 +99,87 @@ for (let i = 0; i < argv.length; i++) {
   if (arg === "--home") {
     const value = argv[++i];
     if (!value || value.startsWith("--")) fail("Missing value for --home");
-    homeDir = path.resolve(value);
+    try {
+      homeDir = path.resolve(value);
+    } catch (error) {
+      fail("Invalid --home path: " + errorText(error));
+    }
     continue;
   }
   fail("Unknown argument: " + arg);
 }
 
-function statType(filePath) {
+/** Inspect a path without following symbolic links or Windows junctions. */
+function inspectPath(targetPath) {
   try {
-    return fs.statSync(filePath);
+    const stat = fs.lstatSync(targetPath);
+    return {
+      exists: true,
+      stat,
+      isLink: stat.isSymbolicLink(),
+      isDirectory: stat.isDirectory(),
+      isFile: stat.isFile(),
+      error: null,
+    };
   } catch (error) {
-    if (error && error.code === "ENOENT") return null;
-    throw error;
+    if (error && (error.code === "ENOENT" || error.code === "ENOTDIR")) {
+      return { exists: false, stat: null, isLink: false, isDirectory: false, isFile: false, error: null };
+    }
+    return {
+      exists: true,
+      stat: null,
+      isLink: false,
+      isDirectory: false,
+      isFile: false,
+      error: errorText(error),
+    };
+  }
+}
+
+function inspectDirectory(targetPath) {
+  try {
+    const stat = fs.statSync(targetPath);
+    return { exists: true, isDirectory: stat.isDirectory(), error: null };
+  } catch (error) {
+    if (error && (error.code === "ENOENT" || error.code === "ENOTDIR")) {
+      return { exists: false, isDirectory: false, error: null };
+    }
+    return { exists: true, isDirectory: false, error: errorText(error) };
   }
 }
 
 function readText(filePath) {
   try {
-    return fs.readFileSync(filePath, "utf8");
-  } catch {
-    return null;
+    return { content: fs.readFileSync(filePath, "utf8"), error: null };
+  } catch (error) {
+    return { content: null, error: errorText(error) };
   }
 }
 
 function readRulesDirectory(rulesDir) {
-  const stat = statType(rulesDir);
-  if (!stat) {
-    return { exists: false, isDirectory: false, files: [], unreadable: null };
-  }
-  if (!stat.isDirectory()) {
-    return { exists: true, isDirectory: false, files: [], unreadable: "rules path is not a directory" };
-  }
+  const info = inspectPath(rulesDir);
+  if (!info.exists) return { exists: false, isDirectory: false, files: [], unreadable: null };
   try {
-    const entries = fs.readdirSync(rulesDir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name));
+    const entries = fs
+      .readdirSync(rulesDir, { withFileTypes: true })
+      .sort((a, b) => a.name.localeCompare(b.name));
     const files = entries.map((entry) => {
       const filePath = path.join(rulesDir, entry.name);
-      const isFile = entry.isFile();
-      const content = isFile ? readText(filePath) : null;
+      const isLink = entry.isSymbolicLink();
+      const isFile = entry.isFile() && !isLink;
+      const read = isFile ? readText(filePath) : { content: null, error: null };
+      const content = read.content;
       return {
         name: entry.name,
         path: filePath,
         isFile,
+        isSymbolicLink: isLink,
+        readable: typeof content === "string",
         isCursorRule: isFile && (entry.name.endsWith(".mdc") || entry.name.endsWith(".md")),
         hasBuffyMindReference:
           typeof content === "string" && /buffy\s*mind|personal-memory|get_memory_policy/i.test(content),
-        managedByBuffyMind: entry.name === RULE_FILENAME && typeof content === "string" && hasManagedMarkers(content),
+        managedByBuffyMind:
+          entry.name === RULE_FILENAME && typeof content === "string" && hasManagedMarkers(content),
       };
     });
     return { exists: true, isDirectory: true, files, unreadable: null };
@@ -143,7 +188,7 @@ function readRulesDirectory(rulesDir) {
       exists: true,
       isDirectory: true,
       files: [],
-      unreadable: error instanceof Error ? error.message : String(error),
+      unreadable: errorText(error),
     };
   }
 }
@@ -152,21 +197,87 @@ function buildDiscovery() {
   const cursorDir = path.join(homeDir, ".cursor");
   const rulesDir = path.join(cursorDir, "rules");
   const target = path.join(rulesDir, RULE_FILENAME);
-  const cursorStat = statType(cursorDir);
-  const directory = readRulesDirectory(rulesDir);
-  const targetContent = statType(target)?.isFile() ? readText(target) : null;
-  const targetExists = targetContent !== null;
-  const normalized = targetExists ? normalize(targetContent) : null;
-  const managed = targetContent !== null && hasManagedMarkers(targetContent);
+  const homeInfo = inspectDirectory(homeDir);
+  let configurationError = null;
+  if (!homeInfo.exists) {
+    configurationError = "home directory does not exist";
+  } else if (!homeInfo.isDirectory) {
+    configurationError = "home path is not a directory";
+  } else if (homeInfo.error) {
+    configurationError = "cannot inspect home directory: " + homeInfo.error;
+  }
 
-  let targetState;
-  if (!targetExists) targetState = "absent";
-  else if (normalized === TEMPLATE) targetState = "managed-current";
-  else if (managed) targetState = "managed-different";
-  else targetState = "conflict-unrelated-file";
+  let rulesDirUnreadable = null;
+  const cursorInfo = inspectPath(cursorDir);
+  let rulesInfo = { exists: false, stat: null, isLink: false, isDirectory: false, isFile: false, error: null };
+  if (!configurationError) {
+    if (cursorInfo.error) {
+      rulesDirUnreadable = "cannot inspect ~/.cursor: " + cursorInfo.error;
+    } else if (cursorInfo.isLink) {
+      rulesDirUnreadable = "~/.cursor is a symbolic link or junction";
+    } else if (cursorInfo.exists && !cursorInfo.isDirectory) {
+      rulesDirUnreadable = "~/.cursor is not a directory";
+    } else {
+      rulesInfo = inspectPath(rulesDir);
+      if (rulesInfo.error) {
+        rulesDirUnreadable = "cannot inspect rules path: " + rulesInfo.error;
+      } else if (rulesInfo.isLink) {
+        rulesDirUnreadable = "rules path is a symbolic link or junction";
+      } else if (rulesInfo.exists && !rulesInfo.isDirectory) {
+        rulesDirUnreadable = "rules path is not a directory";
+      }
+    }
+  }
+
+  const directory =
+    rulesDirUnreadable || configurationError
+      ? { exists: rulesInfo.exists, isDirectory: false, files: [], unreadable: rulesDirUnreadable }
+      : readRulesDirectory(rulesDir);
+  if (!rulesDirUnreadable && directory.unreadable) {
+    rulesDirUnreadable = directory.unreadable;
+  }
+
+  let targetInfo = { exists: false, stat: null, isLink: false, isDirectory: false, isFile: false, error: null };
+  let targetRead = { content: null, error: null };
+  let targetState = "absent";
+  if (!configurationError && !rulesDirUnreadable) {
+    targetInfo = inspectPath(target);
+    if (targetInfo.error) {
+      targetState = "unreadable-file";
+      targetRead = { content: null, error: targetInfo.error };
+    } else if (!targetInfo.exists) {
+      targetState = "absent";
+    } else if (targetInfo.isLink) {
+      targetState = "conflict-symlink";
+    } else if (!targetInfo.isFile) {
+      targetState = "conflict-non-file";
+    } else {
+      targetRead = readText(target);
+      if (targetRead.content === null) {
+        targetState = "unreadable-file";
+      } else {
+        const managed = hasManagedMarkers(targetRead.content);
+        const normalized = normalize(targetRead.content);
+        if (normalized === TEMPLATE) targetState = "managed-current";
+        else if (managed) targetState = "managed-different";
+        else targetState = "conflict-unrelated-file";
+      }
+    }
+  }
+
+  const targetExists = targetInfo.exists;
+  const normalized = targetRead.content !== null ? normalize(targetRead.content) : null;
+  const managed = targetRead.content !== null && hasManagedMarkers(targetRead.content);
 
   let proposed;
-  if (targetState === "absent") {
+  if (configurationError || rulesDirUnreadable) {
+    proposed = {
+      path: target,
+      relativePath: path.join(".cursor", "rules", RULE_FILENAME),
+      action: "error",
+      reason: configurationError || rulesDirUnreadable || "The Cursor rules path is not usable.",
+    };
+  } else if (targetState === "absent") {
     proposed = {
       path: target,
       relativePath: path.join(".cursor", "rules", RULE_FILENAME),
@@ -188,6 +299,29 @@ function buildDiscovery() {
       reason:
         "A BuffyMind-managed rule already exists with different content. It is preserved and not overwritten; do not re-import it unless you intentionally want a new conflict review.",
     };
+  } else if (targetState === "unreadable-file") {
+    proposed = {
+      path: target,
+      relativePath: path.join(".cursor", "rules", RULE_FILENAME),
+      action: "error",
+      reason: "The existing buffymind.mdc file cannot be read. It is left unchanged.",
+    };
+  } else if (targetState === "conflict-symlink") {
+    proposed = {
+      path: target,
+      relativePath: path.join(".cursor", "rules", RULE_FILENAME),
+      action: "conflict",
+      reason:
+        "The existing buffymind.mdc path is a symbolic link or junction. It is left unchanged; use a regular file instead.",
+    };
+  } else if (targetState === "conflict-non-file") {
+    proposed = {
+      path: target,
+      relativePath: path.join(".cursor", "rules", RULE_FILENAME),
+      action: "conflict",
+      reason:
+        "The existing buffymind.mdc path is not a regular file. It is left unchanged; move or review it manually.",
+    };
   } else {
     proposed = {
       path: target,
@@ -208,13 +342,17 @@ function buildDiscovery() {
           ? "unrelated-file"
           : targetState === "managed-different"
             ? "bootstrap-different"
-            : "bootstrap",
+            : targetState === "managed-current"
+              ? "bootstrap"
+              : targetState,
     });
   }
-  for (const file of directory.files) {
-    if (file.name === RULE_FILENAME) continue;
-    if (file.hasBuffyMindReference) {
-      existingConfigurations.push({ path: file.path, provider: "cursor", kind: "other-rule-reference" });
+  if (!configurationError && !rulesDirUnreadable) {
+    for (const file of directory.files) {
+      if (file.name === RULE_FILENAME) continue;
+      if (file.hasBuffyMindReference) {
+        existingConfigurations.push({ path: file.path, provider: "cursor", kind: "other-rule-reference" });
+      }
     }
   }
 
@@ -223,9 +361,10 @@ function buildDiscovery() {
     homeDir,
     cursorDir,
     rulesDir,
-    cursorDirExists: Boolean(cursorStat?.isDirectory()),
+    configurationError,
+    cursorDirExists: !cursorInfo.isLink && cursorInfo.isDirectory,
     rulesDirExists: directory.exists && directory.isDirectory,
-    rulesDirUnreadable: directory.unreadable,
+    rulesDirUnreadable,
     template: {
       path: TEMPLATE_FILE,
       validFrontmatter: FRONTMATTER.test(TEMPLATE),
@@ -253,8 +392,9 @@ function buildDiscovery() {
     compatibilityNotes: [
       "Freebuff detects Cursor rules under ~/.cursor/rules with .mdc frontmatter alwaysApply: true.",
       "The script never calls Freebuff APIs and cannot see account-side imports; it only manages the local file.",
+      "Symbolic links, Windows junctions, unreadable files, non-directory paths, and unrelated buffymind.mdc files are reported and left unchanged.",
       "If a future Freebuff version does not list buffymind.mdc in Import setup, do not rename it. Use a supported project-level AGENTS.md or CLAUDE.md fallback and check the troubleshooting guide.",
-      "If the personal-memory connector is unavailable or disabled, get_memory_policy is missing or fails, or the policy returns enabled: false, no memory is read or written; chat continues normally without retrying or using other memory servers. Verify the connector name, URL, token, and MEMORY_POLICY_ENABLED flag before importing.",
+      "If the personal-memory connector is unavailable or disabled, get_memory_policy is missing or fails, the response is malformed or incompatible, or the policy returns enabled: false, no memory is read or written; chat continues normally without retrying or automatically using another memory server. Verify the connector name, URL, token, and MEMORY_POLICY_ENABLED flag before importing.",
     ],
     manualSteps: [
       "Register and enable the remote Custom MCP connector named personal-memory before importing.",
@@ -268,18 +408,20 @@ function buildDiscovery() {
   };
 }
 
+function errorResult(report, action, message) {
+  return {
+    ...report,
+    result: { changed: false, action, path: report.target.path, message },
+    exitCode: 1,
+  };
+}
+
 function applyBootstrap(report) {
+  if (report.configurationError) {
+    return errorResult(report, "error", "Home path is not usable: " + report.configurationError + ". Nothing was changed.");
+  }
   if (report.rulesDirUnreadable) {
-    return {
-      ...report,
-      result: {
-        changed: false,
-        action: "error",
-        path: report.target.path,
-        message: "Cursor rules path is not usable: " + report.rulesDirUnreadable,
-      },
-      exitCode: 1,
-    };
+    return errorResult(report, "error", "Cursor rules path is not usable: " + report.rulesDirUnreadable + ". Nothing was changed.");
   }
   if (report.proposed.action === "unchanged") {
     return {
@@ -293,6 +435,9 @@ function applyBootstrap(report) {
       exitCode: 0,
     };
   }
+  if (report.proposed.action === "error") {
+    return errorResult(report, "error", report.proposed.reason + " Nothing was changed.");
+  }
   if (report.proposed.action === "preserve-existing" || report.proposed.action === "conflict") {
     return {
       ...report,
@@ -302,27 +447,37 @@ function applyBootstrap(report) {
         path: report.target.path,
         message:
           report.proposed.action === "conflict"
-            ? "Existing unrelated file left unchanged. Move or review it manually before running apply."
+            ? "Existing buffymind.mdc path left unchanged. Move, replace, or review it manually before running apply."
             : "Existing BuffyMind-managed file left unchanged. Do not re-import or overwrite it automatically.",
       },
       exitCode: report.proposed.action === "conflict" ? 1 : 0,
     };
   }
-  const cursorStat = statType(report.cursorDir);
-  if (cursorStat && !cursorStat.isDirectory()) {
-    return {
-      ...report,
-      result: {
-        changed: false,
-        action: "error",
-        path: report.target.path,
-        message: "~/.cursor exists but is not a directory. Nothing was changed.",
-      },
-      exitCode: 1,
-    };
+
+  const cursorInfo = inspectPath(report.cursorDir);
+  if (cursorInfo.error || cursorInfo.isLink || (cursorInfo.exists && !cursorInfo.isDirectory)) {
+    return errorResult(report, "error", "~/.cursor is not a safe directory. Nothing was changed.");
+  }
+  const rulesInfo = inspectPath(report.rulesDir);
+  if (rulesInfo.error || rulesInfo.isLink || (rulesInfo.exists && !rulesInfo.isDirectory)) {
+    return errorResult(report, "error", "The Cursor rules path is not a safe directory. Nothing was changed.");
   }
   try {
     fs.mkdirSync(report.rulesDir, { recursive: true });
+  } catch (error) {
+    return errorResult(report, "error", "Could not create the rules directory: " + errorText(error));
+  }
+  const cursorAfter = inspectPath(report.cursorDir);
+  const rulesAfter = inspectPath(report.rulesDir);
+  if (
+    cursorAfter.isLink ||
+    !cursorAfter.isDirectory ||
+    rulesAfter.isLink ||
+    !rulesAfter.isDirectory
+  ) {
+    return errorResult(report, "error", "The Cursor rules path changed to a link or non-directory. Nothing was written.");
+  }
+  try {
     fs.writeFileSync(report.target.path, TEMPLATE, { encoding: "utf8", flag: "wx" });
   } catch (error) {
     if (error && error.code === "EEXIST") {
@@ -337,7 +492,7 @@ function applyBootstrap(report) {
         exitCode: 1,
       };
     }
-    throw error;
+    return errorResult(report, "error", "Could not create buffymind.mdc: " + errorText(error));
   }
   return {
     ...report,
@@ -352,6 +507,12 @@ function applyBootstrap(report) {
 }
 
 function removeBootstrap(report) {
+  if (report.configurationError) {
+    return errorResult(report, "error", "Home path is not usable: " + report.configurationError + ". Nothing was changed.");
+  }
+  if (report.rulesDirUnreadable) {
+    return errorResult(report, "error", "Cursor rules path is not usable: " + report.rulesDirUnreadable + ". Nothing was changed.");
+  }
   if (!report.target.exists) {
     return {
       ...report,
@@ -363,6 +524,24 @@ function removeBootstrap(report) {
       },
       exitCode: 0,
     };
+  }
+  if (report.target.state === "conflict-symlink" || report.target.state === "conflict-non-file") {
+    return {
+      ...report,
+      result: {
+        changed: false,
+        action: "conflict",
+        path: report.target.path,
+        message:
+          report.target.state === "conflict-symlink"
+            ? "Existing buffymind.mdc is a symbolic link or junction and was left unchanged."
+            : "Existing buffymind.mdc is not a regular file and was left unchanged.",
+      },
+      exitCode: 1,
+    };
+  }
+  if (report.target.state === "unreadable-file") {
+    return errorResult(report, "error", "Existing buffymind.mdc cannot be read and was left unchanged.");
   }
   if (!report.target.managedByBuffyMind) {
     return {
@@ -376,19 +555,45 @@ function removeBootstrap(report) {
       exitCode: 1,
     };
   }
-  try {
-    fs.rmSync(report.target.path, { force: true });
-  } catch (error) {
+
+  const rulesInfo = inspectPath(report.rulesDir);
+  if (rulesInfo.error || !rulesInfo.exists || rulesInfo.isLink || !rulesInfo.isDirectory) {
+    return errorResult(report, "error", "The Cursor rules directory changed and is not safe. Nothing was removed.");
+  }
+  const currentInfo = inspectPath(report.target.path);
+  if (currentInfo.error || !currentInfo.exists || currentInfo.isLink || !currentInfo.isFile) {
     return {
       ...report,
       result: {
         changed: false,
-        action: "error",
+        action: "conflict",
         path: report.target.path,
-        message: "Could not remove the file: " + (error instanceof Error ? error.message : String(error)),
+        message: "buffymind.mdc changed or is not a regular file and was left unchanged.",
       },
       exitCode: 1,
     };
+  }
+  const currentRead = readText(report.target.path);
+  if (currentRead.content === null) {
+    return errorResult(report, "error", "Existing buffymind.mdc cannot be read and was left unchanged.");
+  }
+  if (!hasManagedMarkers(currentRead.content)) {
+    return {
+      ...report,
+      result: {
+        changed: false,
+        action: "conflict",
+        path: report.target.path,
+        message: "buffymind.mdc no longer has BuffyMind markers and was left unchanged.",
+      },
+      exitCode: 1,
+    };
+  }
+
+  try {
+    fs.unlinkSync(report.target.path);
+  } catch (error) {
+    return errorResult(report, "error", "Could not remove the file: " + errorText(error));
   }
   return {
     ...report,
@@ -410,11 +615,13 @@ function renderHuman(report) {
   lines.push("Cursor rules directory: " + report.rulesDir);
   lines.push(
     "Rules directory: " +
-      (report.rulesDirUnreadable
-        ? "error (" + report.rulesDirUnreadable + ")"
-        : report.rulesDirExists
-          ? "present"
-          : "absent"),
+      (report.configurationError
+        ? "error (" + report.configurationError + ")"
+        : report.rulesDirUnreadable
+          ? "error (" + report.rulesDirUnreadable + ")"
+          : report.rulesDirExists
+            ? "present"
+            : "absent"),
   );
   lines.push("BuffyMind rule: " + report.target.path);
   lines.push("Target state: " + report.target.state);
@@ -422,7 +629,12 @@ function renderHuman(report) {
     lines.push("");
     lines.push("Existing Cursor rule files:");
     for (const file of report.rulesFiles) {
-      lines.push("  - " + file.name + (file.name === RULE_FILENAME ? " (BuffyMind target)" : ""));
+      lines.push(
+        "  - " +
+          file.name +
+          (file.name === RULE_FILENAME ? " (BuffyMind target)" : "") +
+          (file.isSymbolicLink ? " (link; not followed)" : ""),
+      );
     }
   }
   if (report.existingConfigurations.length > 0) {
